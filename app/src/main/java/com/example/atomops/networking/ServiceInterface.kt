@@ -94,7 +94,8 @@ interface ServiceInterface   {
         @Query("status") status: String? = null,   // null = parameter is omitted
         @Query("branch") branch: Int,
         @Query("page") page: Int = 1,
-        @Query("size") size: Int = 20
+        @Query("size") size: Int = 20,
+       // @Query("scannerView") scannerView: Boolean = true
     ): Response<TripResponse>
 
 

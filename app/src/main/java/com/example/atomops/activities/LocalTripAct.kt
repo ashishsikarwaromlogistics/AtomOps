@@ -34,7 +34,7 @@ class LocalTripAct : AppCompatActivity() {
         if(it.trip_status.equals("CREATED",true)){
             startActivity(Intent(this,LocalLoading::class.java).putExtra("tripId",it.trip_no))
         }
-        else if(it.trip_status.equals("GATE_IN",true) || it.trip_status.equals("CLOUSER_PENDING",true))
+        else if(it.trip_status.equals("GATE_IN",true) || it.trip_status.equals("CLOSURE_PENDING",true))
             startActivity(Intent(this,LocalUnLoading::class.java).putExtra("tripId",it.trip_no))
         else {
             Utils.showDialog(this, "error", "Invalid Trip Status "+it.trip_status, R.drawable.ic_baseline_error_24)

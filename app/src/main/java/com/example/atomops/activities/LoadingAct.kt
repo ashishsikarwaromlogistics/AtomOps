@@ -1053,7 +1053,9 @@ class LoadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                             Utils.showDialog(
                                 this@LoadingAct, "Success", bodyMessage(body.message),
                                 R.drawable.green_check, {
-                                    startActivity(Intent(this@LoadingAct, LoadingUnloading::class.java))
+                                    startActivity(Intent(this@LoadingAct, LoadingUnloading::class.java)
+                                        .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                                    )
                                 }
                             )
                         } else {
@@ -1165,6 +1167,11 @@ class LoadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                             // Loading done just now: move on to the next manifest if present
                             data.status == "LOADED" -> {
                                 // switch to the next manifest
+                                Utils.showDialog(
+                                    this@LoadingAct, "Alert",
+                                    "This manifest is already closed. Please select another manifest.",
+                                    R.drawable.ic_baseline_error_24
+                                )
                             }
 
                             // Already travelled / unloaded

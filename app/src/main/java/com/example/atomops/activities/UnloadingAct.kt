@@ -191,7 +191,7 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
             if (actionId == EditorInfo.IME_ACTION_DONE || actionId == EditorInfo.IME_ACTION_UNSPECIFIED) {
                 var value = binding.barcodeText.text.toString().trim()
                 if (value.length > 5) {
-               value= Utils.revertTransform(value)
+                    value= Utils.revertTransform(value)
                     if(boxes.contains(value)) {
                         speak("Duplicate Barcode")
                         Utils.showDialog(
@@ -212,74 +212,96 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
     }
 
+    /**
+     * Save flow:
+     * 1) scanned boxes that have no event id yet -> bulkScan (generate event ids)
+     * 2) no such boxes -> skip bulkScan
+     * 3) then saveData() only when EVERY box of the manifest is Scanned, Short or Damage
+     */
     private fun Generateevenidbulk(){
-        if(Utils.haveInternet(this)){
-            lifecycleScope.launch {
+        if(!Utils.haveInternet(this)) return
+        lifecycleScope.launch {
+            try {
                 val items: MutableList<Item> = mutableListOf()
-                val a=   barcodedao.getByTrip(tripId)
-                for ((index, i) in a.withIndex()) {
-                    if(i.isScan)
+                for (i in barcodedao.getByTrip(tripId)) {
+                    // eventid already set = event generated before (or restored as ALREADY_SCANNED)
+                    if (i.isScan && i.eventid.isBlank())
                         items.add(
                             Item(
                                 boxCode = i.box,
                                 branchCode = AtomOpsApp.getPreferences(Constants.BCODE, ""),
-                                clientRef = i.clientRef,// serial + Utils.getCurrentTimestampunique() + (index + 1),
+                                clientRef = i.clientRef,
                                 companyCode = AtomOpsApp.getPreferences(Constants.COMP_CODE, ""),
                                 deviceId = serial,
                                 eventType = "IN_SCAN",
                                 expectedDocketNo = i.docketno,
                                 locationCode = "",
                                 scanStage = "UNLOAD",
-                                scannedAt =/*"2026-10-22T10:32:00+05:30" ,*/Utils.getCurrentTimestamp(),
+                                scannedAt = Utils.getCurrentTimestamp(),
                                 scannedBy = AtomOpsApp.getPreferences(Constants.EMP_ID, ""),
-
-                                )
+                            )
                         )
                 }
 
-
-                val mod= BulkIdGenMod(companyCode = AtomOpsApp.getPreferences(Constants.COMP_CODE,"").toInt(),items=items)
-                try {
-                    val resp=  ApiClient.getRetrofitclient().create(ServiceInterface::class.java).bulkScan("Bearer "+AtomOpsApp.getPreferences(Constants.JWTTOKEN,""),mod)
-                    if (resp.isSuccessful) {
-                        if(resp.body()?.status == "SUCCESS"){
-                            //601769  //  Utils.showDialog(this@UnloadingAct,"success",resp.body().message.toString(),R.drawable.ic_baseline_check_circle_24)
-                            var errors=""
-                            for(i in resp.body()?.data?.results.orEmpty()){
-                                if(i.outcome.equals("APPLIED")||i.outcome.equals("APPLIED_IDEMPOTENT")){
-                                    barcodedao.updateeventid(i.boxCode,i.publicEventId.toString())
-                                }else{
-                                    errors=errors+i.boxCode+" "+i.outcome+" "+i.boxStatus.toString()+"\n"
-                                }
-                            }
-                            if(errors.length>0){
-                                Utils.showDialog(this@UnloadingAct,"error",errors,R.drawable.ic_baseline_error_24)
-                            }else{//now check condtion of all boxes are they scan or not or should short remarks be given
-                                val   listofboxes= barcodedao.getPendingBoxes(currentManifest)
-                                if(listofboxes.size==0)
-                                    saveData()
-                                else {
-                                    Utils.showDialog(this@UnloadingAct,"please scan Remaining box Status",listofboxes.toString(),R.drawable.ic_baseline_error_24)
-
-                                }
-                            }
-                        } else {
-                            showError(bodyMessage(resp.body()?.message))   // status != SUCCESS (was silent before)
-                        }
-                    }
-                    else {
-                        try{
-                            Utils.showDialog(this@UnloadingAct, "error", resp.errorMessage(), R.drawable.ic_baseline_error_24)
-                        }catch (e:Exception){
-                            Utils.gettrycatcherror(this@UnloadingAct,e)
-                        }
-                    }
-                }catch (e: Exception) {
-                    Utils.gettrycatcherror(this@UnloadingAct,e)
+                // nothing to generate -> go straight to save
+                if (items.isEmpty()) {
+                    saveIfAllAccounted()
+                    return@launch
                 }
 
-            }
+                ShowDailog()
+                val mod= BulkIdGenMod(companyCode = AtomOpsApp.getPreferences(Constants.COMP_CODE,"").toIntOrNull() ?: 0, items=items)
+                val resp=  ApiClient.getRetrofitclient().create(ServiceInterface::class.java).bulkScan("Bearer "+AtomOpsApp.getPreferences(Constants.JWTTOKEN,""),mod)
+                DismissDialog()
 
+                if (resp.isSuccessful) {
+                    if(resp.body()?.status == "SUCCESS"){
+                        var errors=""
+                        for(i in resp.body()?.data?.results.orEmpty()){
+                            if(i.outcome.equals("APPLIED")||i.outcome.equals("APPLIED_IDEMPOTENT")){
+                                barcodedao.updateeventid(i.boxCode,i.publicEventId.toString())
+                            }else{
+                                errors=errors+i.boxCode+" "+i.outcome+" "+i.boxStatus.toString()+"\n"
+                            }
+                        }
+                        if(errors.isNotEmpty()){
+                            Utils.showDialog(this@UnloadingAct,"error",errors,R.drawable.ic_baseline_error_24)
+                        }else{
+                            saveIfAllAccounted()
+                        }
+                    } else {
+                        showError(bodyMessage(resp.body()?.message))
+                    }
+                }
+                else {
+                    try{
+                        Utils.showDialog(this@UnloadingAct, "error", resp.errorMessage(), R.drawable.ic_baseline_error_24)
+                    }catch (e:Exception){
+                        Utils.gettrycatcherror(this@UnloadingAct,e)
+                    }
+                }
+            }catch (e: Exception) {
+                DismissDialog()
+                Utils.gettrycatcherror(this@UnloadingAct,e)
+            }
+        }
+    }
+
+    /** saveData() only when every box of the current manifest is Scanned, Short or Damage. */
+    private suspend fun saveIfAllAccounted() {
+        val pending = barcodedao.getByManifest(currentManifest).filter {
+            !it.isScan && it.isshort.isBlank() && it.damage.isBlank()
+        }
+        if (pending.isEmpty()) {
+            saveData()
+        } else {
+            speak("${pending.size} boxes remaining")
+            Utils.showDialog(
+                this@UnloadingAct,
+                "Please scan, mark Short or Damage",
+                pending.joinToString("\n") { it.box },
+                R.drawable.ic_baseline_error_24
+            )
         }
     }
 
@@ -555,7 +577,7 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                                 for(i in dockets){
                                     for(j in i.boxes){
                                         if (j.boxCode in existing) continue
-                                      //  if (j.voided || !j.status.equals("IN_TRANSIT")  ) continue
+                                        //  if (j.voided || !j.status.equals("IN_TRANSIT")  ) continue
                                         if (!j.voided &&  j.scanAction.equals("SCAN")  ) {
                                             barcodedao.insert(
                                                 BarcodeTable(
@@ -658,7 +680,7 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                         barcodedao.updateLoadstatus(currentManifest)
                         //LoadingClose()
 
-                        Utils.showDialog(this@UnloadingAct,"SUCCESS",resp.body()?.message.toString(),R.drawable.green_check,{
+                        Utils.showDialog(this@UnloadingAct,"SUCCESS",resp.body()?.message.toString()+"\nPlease Add Image of Unloading",R.drawable.green_check,{
                             LaodingImage()
                         })
                     }
@@ -792,28 +814,29 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                         selectTab(selectedPosition)
                         onManifestSelected(manifestList[selectedPosition], selectedPosition)
                     } else {
-                        Utils.showDialog(
-                            this@UnloadingAct,
-                            "Success",
-                            resp.body()?.message.toString() ?: "Manifiest closed"+"\nPlease Complete Unloading ",
-                            R.drawable.green_check,{
-                                if(Utils.haveInternet(this@UnloadingAct)){
 
+                        if(tripdestination.equals(AtomOpsApp.getPreferences(Constants.BCODE,""))){
 
-                                    if(tripdestination.equals(AtomOpsApp.getPreferences(Constants.BCODE,""))){
-                                        CompleteTrip()}
-                                    else {//addseal()
-                                        finish()
-                                        startActivity(Intent(this@UnloadingAct, LoadingUnloading::class.java))
-
+                            Utils.showDialog(
+                                this@UnloadingAct,
+                                "Success",
+                                resp.body()?.message.toString()+"\n Do you want to Complete Trip" ?: "Manifiest closed"+"\nPlease Complete Unloading ",
+                                R.drawable.green_check,{
+                                    if(Utils.haveInternet(this@UnloadingAct)){
+                                             CompleteTrip()
                                     }
 
+                                    //closeUnloading()
+
                                 }
+                            )
+                        }
+                        else {//addseal()
+                            finish()
+                            startActivity(Intent(this@UnloadingAct, LoadingUnloading::class.java) .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
 
-                                //closeUnloading()
+                        }
 
-                            }
-                        )
                         //   addseal()
                     }
 
@@ -857,7 +880,7 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                         response.body()?.message.toString() ?:    "Unload completed",
                         R.drawable.green_check,{
                             finish()
-                            startActivity(Intent(this@UnloadingAct, LoadingUnloading::class.java))
+                            startActivity(Intent(this@UnloadingAct, LoadingUnloading::class.java) .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
                         }
                     )
                 }
@@ -1042,6 +1065,7 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                     if (body?.status == "SUCCESS") {
                         val data = body.data
                         val progress = data?.progress
+                        val needPhoto = progress!!.photo100Required!! && progress.photo100 == null
 
                         if (data == null || progress == null) {
                             showError("No progress data received")
@@ -1068,13 +1092,18 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                             progress.closed == true -> {
                                 Log.d("ashishsikarwar",tripdestination)
                                 if (tripdestination == myBranch) {
-                                    CompleteTrip()
+                                    if (selectedPosition == manifestList.size - 1) {
+                                        CompleteTrip()
+                                    }
+                                    else {
+                                     //go to next manifiest
+                                    }
+
                                 }
 
                                 if (selectedPosition == manifestList.size - 1) {
                                     addseal()
                                 }
-
                                 else {
                                     Utils.showDialog(
                                         this@UnloadingAct,
@@ -1086,27 +1115,28 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                             }
 
                             // Vehicle arrived, unloading not started yet
-                            data.status == "ARRIVED" -> Generateevenidbulk()
+                            data.status == "ARRIVED" ||  data.status == "UNLOADING" -> when{
+                               //  val needPhoto = p.photo100Required && p.photo100 == null
 
-                            // Unloading in progress
-                            data.status == "UNLOADING" -> when {
-                                // Boxes still to scan off
-                                progress.boxesPending > 0 -> saveData()
+                                progress.boxesPending>0->  Generateevenidbulk()//yaha fas gyap 1>0
 
-                                // All scanned, 100% photo still needed
-                                progress.closeBlockers!!.contains("UNLOADING_PHOTO_REQUIRED") -> LaodingImage()
+                                needPhoto-> LaodingImage()
 
-                                // Nothing blocks Close
-                                progress.canClose == true -> UnLoadingClose()
+                                progress.canClose!!-> UnLoadingClose()
 
-                                // Any other blocker the server reports
-                                else -> Utils.showDialog(
+                                else ->  Utils.showDialog(
                                     this@UnloadingAct,
                                     "Alert",
-                                    "Cannot close unloading: ${progress.closeBlockers.joinToString()}",
+                                    "Cannot close unloading: ${progress.closeBlockers?.joinToString()}",
                                     R.drawable.ic_baseline_error_24
                                 )
+                             //   data.progress.photo100Required!!-> UnLoadingClose()
+
+
+
                             }
+
+
 
                             // Any other status (still loading / in transit): not at this branch yet
                             else -> Utils.showDialog(
@@ -1116,33 +1146,33 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                                 R.drawable.ic_baseline_error_24
                             )
                         }
-                       /* if(body.data.progress.closed==true){
-                            if(tripdestination.equals(AtomOpsApp.getPreferences(Constants.BCODE,""))){
-                                CompleteTrip()}
-                            else {
-                                Utils.showDialog(
-                                    this@UnloadingAct, "Alert", "This manifest already close . plz select another manifest",
-                                    R.drawable.ic_baseline_error_24
-                                )
-                            }
+                        /* if(body.data.progress.closed==true){
+                             if(tripdestination.equals(AtomOpsApp.getPreferences(Constants.BCODE,""))){
+                                 CompleteTrip()}
+                             else {
+                                 Utils.showDialog(
+                                     this@UnloadingAct, "Alert", "This manifest already close . plz select another manifest",
+                                     R.drawable.ic_baseline_error_24
+                                 )
+                             }
 
 
-                        }
-                        else if(body.data.status.toString().equals("ARRIVED")){
-                            Generateevenidbulk()
-                        }
-                        else if(body.data.status.toString().equals("UNLOADING") && body.data.progress.boxesPending!=0){
-                            saveData()
-                        }
-                        else if(body.data.status.toString().equals("UNLOADING") && body.data.progress.boxesPending==0){
-                            UnLoadingClose()
-                        }
-                        else if(body.data.progress.photo100 != null){
-                            UnLoadingClose()
-                        }
-                        else{
-                            LaodingImage()
-                        }*/
+                         }
+                         else if(body.data.status.toString().equals("ARRIVED")){
+                             Generateevenidbulk()
+                         }
+                         else if(body.data.status.toString().equals("UNLOADING") && body.data.progress.boxesPending!=0){
+                             saveData()
+                         }
+                         else if(body.data.status.toString().equals("UNLOADING") && body.data.progress.boxesPending==0){
+                             UnLoadingClose()
+                         }
+                         else if(body.data.progress.photo100 != null){
+                             UnLoadingClose()
+                         }
+                         else{
+                             LaodingImage()
+                         }*/
                     } else {
                         showError(bodyMessage(body?.message))
                     }
