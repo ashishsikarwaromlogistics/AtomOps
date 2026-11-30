@@ -199,16 +199,22 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="52dp"
-            android:background="#fff6f0"
+            android:background="#F8D8C3"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="10dp"
             android:paddingEnd="8dp">
-
+          <View
+              android:layout_width="2dp"
+              android:layout_height="match_parent"
+              android:background="@color/dot_orange"
+              android:layout_margin="@dimen/_5sdp"
+              />
           <LinearLayout
               android:layout_width="0dp"
               android:layout_height="match_parent"
               android:layout_weight="1.35"
+              
               android:gravity="center_vertical"
               android:orientation="vertical">
 
@@ -233,7 +239,7 @@
               android:layout_height="42dp"
               android:layout_weight="1"
               android:layout_margin="2dp"
-              app:cardBackgroundColor="#F8F9FA"
+
               app:cardCornerRadius="2dp"
               app:cardElevation="0dp">
 
@@ -241,6 +247,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:gravity="center"
+                android:background="@drawable/trans_orange"
                 android:orientation="vertical">
 
               <TextView
@@ -273,6 +280,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:gravity="center"
+                android:background="@drawable/trans_orange"
                 android:orientation="vertical">
 
               <TextView
@@ -305,6 +313,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:gravity="center"
+                android:background="@drawable/trans_orange"
                 android:orientation="vertical">
 
               <TextView
