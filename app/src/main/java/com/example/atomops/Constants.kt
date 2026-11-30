@@ -27,6 +27,7 @@ class Constants {
         val ISLOGIN = "ISLOGIN" // ISLOGIN="0" not log in ISLOGIN="1"  log in
         public const val ID = "ID"
         public const val EMP_CODE = "EMP_CODE"
+        public const val EMP_CODE_N = "EMP_CODE_N"
         public const val EMP_ID = "EMP_ID"
         public const val COMP_CODE = "COMP_CODE"
         public const val USERID = "USERID"

@@ -90,11 +90,13 @@ interface ServiceInterface   {
     @GET("atom-movement/api/v1/trips")
     suspend fun getTrips(
         @Header("Authorization") auth: String,
+        @Query("crewCode") crewCode: String,
         @Query("companyCode") companyCode: Int,
         @Query("status") status: String? = null,   // null = parameter is omitted
         @Query("branch") branch: Int,
         @Query("page") page: Int = 1,
         @Query("size") size: Int = 20,
+        @Query("scannerView") scannerView: Boolean = true
        // @Query("scannerView") scannerView: Boolean = true
     ): Response<TripResponse>
 
@@ -102,31 +104,37 @@ interface ServiceInterface   {
     @GET("atom-movement/api/v1/trips")
     suspend fun getAllTrips(
         @Header("Authorization") auth: String,
+        @Query("crewCode") crewCode: String,
         @Query("companyCode") companyCode: Int,
         @Query("branch") branch: Int,
         @Query("page") page: Int = 1,
-        @Query("size") size: Int = 20
+        @Query("size") size: Int = 20,
+        @Query("scannerView") scannerView: Boolean = true
     ): Response<TripResponse>
 
     @GET("atom-movement/api/v1/trips")
     suspend fun filtertrips(
         @Header("Authorization") auth: String,
+        @Query("crewCode") crewCode: String,
         @Query("companyCode") companyCode: Int,
         @Query("status") status: String? = null,   // null = parameter is omitted
         @Query("branch") branch: Int,
         @Query("page") page: Int = 1,
         @Query("size") size: Int = 20,
-        @Query("q") q: String ? = null
+        @Query("q") q: String ? = null,
+        @Query("scannerView") scannerView: Boolean = true
     ): Response<TripResponse>
 
     @GET("atom-movement/api/v1/trips")
     suspend fun Allfiltertrips(
         @Header("Authorization") auth: String,
+        @Query("crewCode") crewCode: String,
         @Query("companyCode") companyCode: Int,
         @Query("branch") branch: Int,
         @Query("page") page: Int = 1,
         @Query("size") size: Int = 20,
-        @Query("q") q: String ? = null
+        @Query("q") q: String ? = null,
+        @Query("scannerView") scannerView: Boolean = true
     ): Response<TripResponse>
 
 

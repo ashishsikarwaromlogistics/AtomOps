@@ -158,6 +158,7 @@ class LoginAct : BaseActivity() {
                             }
                             AtomOpsApp.savePreferences(Constants.ID,data.user.id)
                             AtomOpsApp.savePreferences(Constants.EMP_CODE,data.user.username)
+                            AtomOpsApp.savePreferences(Constants.EMP_CODE_N,data.user.employeeCode)
                             AtomOpsApp.savePreferences(Constants.EMP_ID,data.user.id)
                             AtomOpsApp.savePreferences(Constants.EMPNAME,data.user.firstName+" "+data.user.lastName)
                             AtomOpsApp.savePreferences(Constants.EMAIL,data.user.email)
@@ -253,6 +254,7 @@ class LoginAct : BaseActivity() {
                      }
                      AtomOpsApp.savePreferences(Constants.ID,data.user.id)
                      AtomOpsApp.savePreferences(Constants.EMP_CODE,data.user.username)
+                     AtomOpsApp.savePreferences(Constants.EMP_CODE_N,data.user.employeeCode)
                      AtomOpsApp.savePreferences(Constants.EMP_ID,data.user.id)
                      AtomOpsApp.savePreferences(Constants.EMPNAME,data.user.firstName+" "+data.user.lastName)
                      AtomOpsApp.savePreferences(Constants.EMAIL,data.user.email)

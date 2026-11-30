@@ -24,5 +24,10 @@ data class Item(
     val vehicleNo: String,
     val vehicleOwnership: String,
     val vehicleType: String,
-    val vendorCode: String
+    val vendorCode: String,
+    val workHere: WorkHere
+)
+
+data class WorkHere(
+    val scanMode: String
 )

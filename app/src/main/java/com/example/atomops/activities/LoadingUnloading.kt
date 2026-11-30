@@ -174,7 +174,10 @@ class LoadingUnloading : AppCompatActivity() {
         adapter = TripAdapter(
             //PLANNED,CREATED,READY_FOR_DISPATCH,GATE_OUT_IN_TRANSIT,GATE_IN,COMPLETED,CANCELLED
             onItemClick = { trip ->
-                if(trip.status.equals("CANCELLED")){
+                if( trip.workHere.scanMode.equals("NONE")){
+                    Utils.showDialog(this@LoadingUnloading,"error","Work already completed in this Trip",R.drawable.ic_baseline_error_24)
+                }
+                else if(trip.status.equals("CANCELLED")){
                     Utils.showDialog(this@LoadingUnloading,"error","This trip has been cancelled. No further actions can be performed.",R.drawable.ic_baseline_error_24)
                 }
                 else if(trip.status.equals("COMPLETED")){
@@ -200,6 +203,7 @@ class LoadingUnloading : AppCompatActivity() {
                 }
 
                 else if(trip.status.equals("GATE_IN")){
+
                     startActivity(
                         Intent(this, TripsDetails::class.java).putExtra("currentstatus","GATE_IN").putExtra("tripid", trip.tripNo)
                     )
@@ -312,8 +316,9 @@ class LoadingUnloading : AppCompatActivity() {
                 val branch = AtomOpsApp.getPreferences(Constants.BCODE, "").toIntOrNull() ?: 0
 
                 Log.d("Pagination", "LoadData status='$status' page=$page size=$PAGE_SIZE")
-                val resp = if (status.equals("")) api.getAllTrips(auth, comp, branch, page, PAGE_SIZE)
-                else api.getTrips(auth, comp, status, branch, page, PAGE_SIZE)
+                val resp = if (status.equals("")) api.getAllTrips(auth,
+                    AtomOpsApp.getPreferences(Constants.EMP_CODE_N,""),comp, branch, page, PAGE_SIZE)
+                else api.getTrips(auth,AtomOpsApp.getPreferences(Constants.EMP_CODE_N,""), comp, status, branch, page, PAGE_SIZE)
 
                 if (myId != requestId) return@launch   // a newer request (tab/search) replaced this one
                 Log.d("Pagination", "response page=$page code=${resp.code()}")
@@ -356,8 +361,8 @@ class LoadingUnloading : AppCompatActivity() {
                 val branch = AtomOpsApp.getPreferences(Constants.BCODE, "").toIntOrNull() ?: 0
 
                 Log.d("Pagination", "fliterdata q='$q' status='$selectedStatus' page=$page size=$PAGE_SIZE")
-                val resp = if (selectedStatus.equals("")) api.Allfiltertrips(auth, comp, branch, page, PAGE_SIZE, q)
-                else api.filtertrips(auth, comp, selectedStatus, branch, page, PAGE_SIZE, q)
+                val resp = if (selectedStatus.equals("")) api.Allfiltertrips(auth, AtomOpsApp.getPreferences(Constants.EMP_CODE_N,""),comp, branch, page, PAGE_SIZE, q)
+                else api.filtertrips(auth, AtomOpsApp.getPreferences(Constants.EMP_CODE_N,""),comp, selectedStatus, branch, page, PAGE_SIZE, q)
 
                 if (myId != requestId) return@launch   // a newer request (tab/search) replaced this one
                 Log.d("Pagination", "response page=$page code=${resp.code()}")
