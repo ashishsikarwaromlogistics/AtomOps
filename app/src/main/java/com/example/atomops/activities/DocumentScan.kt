@@ -38,6 +38,8 @@ class DocumentScan : AppCompatActivity() {
     var empid = ""
     var compcode = ""
     val appprogress: AppProgressDialog by lazy { AppProgressDialog(this) }
+    var isSave=false
+    var currentstatus=""
     private fun ShowDailog(){
         if(!appprogress.isShowing){
             appprogress.show()
@@ -48,6 +50,8 @@ class DocumentScan : AppCompatActivity() {
             appprogress.dismiss()
         }
     }
+
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -60,6 +64,7 @@ class DocumentScan : AppCompatActivity() {
             binding.main.setPadding(0, 0, 0, bars.bottom)
             insets
         }
+        currentstatus=intent.getStringExtra("currentstatus").toString()
         compcode = AtomOpsApp.getPreferences(Constants.COMP_CODE, "")
         empid = AtomOpsApp.getPreferences(Constants.EMP_ID, "")
         tripid = intent.getStringExtra("tripid").toString()
@@ -73,38 +78,55 @@ class DocumentScan : AppCompatActivity() {
         updateProgress()
     }
 
+    // documentStatus values shown in the list; NOT_REQUIRED (and anything else) is hidden
+    private val visibleStatuses = setOf("SCANNED", "MISSING", "PENDING")
+
     private fun setupList() {
+        ShowDailog()
         lifecycleScope.launch {
             try {
-                ShowDailog()
-                allDockets.clear()
-                val resp = api.getDocumentData(
+                val res = api.getDocumentData(
                     "Bearer " + AtomOpsApp.getPreferences(Constants.JWTTOKEN, ""),
                     tripid,
-                    AtomOpsApp.getPreferences(Constants.COMP_CODE, "")
+                    AtomOpsApp.getPreferences(Constants.BCODE, "")
                 )
-                if (resp.code() == 200) {
-                    DismissDialog()
-                    val manifestList = resp.body()?.data?.manifests
-                    if (manifestList != null) {
-                        for (i in manifestList) {
-                            for (j in i.dockets) {
+                if (res.isSuccessful) {
+                    val loading = res.body()?.data?.loading
+                  try {
+                      if( res.body()!!.data.branch.equals(AtomOpsApp.getPreferences(Constants.BCODE,""))){
+                          isSave=true
+                      }
+                  }catch (e: Exception){}
+                       isSave=true
+                    if (loading != null) {
+                        allDockets.clear()
+                        for (manifest in loading) {
+                            for (d in manifest.dockets.orEmpty()) {
+                                val status = d.documentStatus?.uppercase().orEmpty()
+                                if (status !in visibleStatuses) continue          // skip NOT_REQUIRED
+                                if (allDockets.any { it.docketNo == d.docketNo }) continue   // no duplicates
                                 allDockets.add(
-                                    Docket(j.docketNo, j.documentStatus.equals("AVAILABLE"))
+                                    Docket(d.docketNo, status == "SCANNED")       // SCANNED -> tick mark
                                 )
                             }
                         }
+                        refreshList()
+                        updateProgress()
+                    } else {
+                        Utils.showDialog(this@DocumentScan, "error", "No data found", R.drawable.ic_baseline_error_24)
                     }
-                    refreshList()
-                    updateProgress()   // FIX: update progress once the data has loaded
                 } else {
-                    DismissDialog()
-                   // Utils.geterrormessagewithcode(this@DocumentScan, resp.code(), resp.message())
-                    Utils.handleHttpError(this@DocumentScan, resp.code())
+                    try{
+                        Utils.showDialog(this@DocumentScan, "error", res.errorMessage(), R.drawable.ic_baseline_error_24)
+                    }catch (e:Exception){
+                        Utils.gettrycatcherror(this@DocumentScan,e)
+                    }
                 }
+
             } catch (e: Exception) {
+                Toast.makeText(this@DocumentScan, e.localizedMessage ?: "Network error", Toast.LENGTH_SHORT).show()
+            } finally {
                 DismissDialog()
-                Utils.gettrycatcherror(this@DocumentScan, e)
             }
         }
     }
@@ -145,10 +167,14 @@ class DocumentScan : AppCompatActivity() {
             Toast.makeText(this, "Open scanner", Toast.LENGTH_SHORT).show()
         }
         binding.btnSubmit.setOnClickListener {
-           Utils.showDialog2(this,"save ","are you sure to save this Document",R.drawable.ic_baseline_error_24,{
-               callSubmitApi()
-           },{})
-          //  callSubmitApi()
+            Utils.showDialog2(this,"save ","are you sure to save this Document",R.drawable.ic_baseline_error_24,{
+                if(currentstatus.equals("PLANNED"))
+                    callSubmitApi()
+                else Utils.showDialog(this,"Message","Saved",R.drawable.green_check,{
+                    finish()
+                })
+            },{})
+            //  callSubmitApi()
         }
     }
 

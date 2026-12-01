@@ -700,6 +700,70 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         }
     }
+    /*private fun saveData1(){
+        lifecycleScope.launch {
+            val shortbox=mutableListOf<ShortBoxe>()// MutableList<ShortBoxe>()
+            val myshorbox=barcodedao.getByManifestshort(manifest = currentManifest)
+            for(i in myshorbox){
+                shortbox.add(ShortBoxe(  boxCode=i.box,
+                    docketNo= i.docketno,
+                    remarks= i.isshort))
+            }
+            val item=mutableListOf<com.example.atomops.models.loadtrip.Item>()
+            val myitem=  barcodedao.getByManifestwithoutshort(currentManifest)
+            for(i in myitem){
+                item.add(com.example.atomops.models.loadtrip.Item(
+                    boxCode=i.box,
+                    damagePhotoUrl=i.damageurl,
+                    damageRemarks= i.damage,
+                    docketNo=i.docketno,
+                    scanEventId=i.eventid
+
+                ))
+            }
+            val mod= LoadTripMod(actor = AtomOpsApp.getPreferences(Constants.EMP_ID,""), branch = AtomOpsApp.getPreferences(Constants.BCODE,""),companyCode= AtomOpsApp.getPreferences(Constants.COMP_CODE,"").toInt(), items =item, shortBoxes = shortbox)
+            try {
+                val resp=ApiClient.getRetrofitclient().create(ServiceInterface::class.java).bulkUnLoadBoxes("Bearer "+AtomOpsApp.getPreferences(Constants.JWTTOKEN,""),currentManifest,mod)
+                if (resp.isSuccessful) {
+                    val body = resp.body()
+                    if(body?.status == "SUCCESS"){
+                        // status SUCCESS only means "processed": check every box's outcome
+                        val failed = body.data?.results.orEmpty().filter { it.outcome != "UNLOADED" }
+
+                        if (failed.isEmpty()) {
+                            // every box UNLOADED -> go to the next step
+                            barcodedao.updateLoadstatus(currentManifest)
+                            Utils.showDialog(this@UnloadingAct,"SUCCESS",bodyMessage(body.message)+"\nPlease Add Image of Unloading",R.drawable.green_check,{
+                                LaodingImage()
+                            })
+                        } else {
+                            // same reason for many boxes -> show it once with the box list
+                            val errors = failed
+                                .groupBy { it.message?.takeIf { m -> m.isNotBlank() } ?: it.errorCode ?: it.outcome ?: "Unknown error" }
+                                .map { (reason, boxes) ->
+                                    "$reason\n(${boxes.size} box${if (boxes.size > 1) "es" else ""}: ${boxes.joinToString { it.boxCode.orEmpty() }})"
+                                }
+                                .joinToString("\n\n")
+                            speak("Unloading failed")
+                            Utils.showDialog(this@UnloadingAct,"error",errors,R.drawable.ic_baseline_error_24)
+                        }
+                    }
+                    else   Utils.showDialog(this@UnloadingAct,"Fail",bodyMessage(body?.message),R.drawable.ic_baseline_error_24)
+
+                }
+                else {
+                    try{
+                        Utils.showDialog(this@UnloadingAct, "error", resp.errorMessage(), R.drawable.ic_baseline_error_24)
+                    }catch (e:Exception){
+                        Utils.gettrycatcherror(this@UnloadingAct,e)
+                    }
+                }
+            }catch (e: Exception){
+                Utils.gettrycatcherror(this@UnloadingAct,e)
+            }
+
+        }
+    }*/
 
     fun LaodingImage(){
         captureAndUpload { path, success ->

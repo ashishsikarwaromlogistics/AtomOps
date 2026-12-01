@@ -28,13 +28,10 @@ import com.example.atomops.models.tripdetails.TripDetailsResp
 import com.example.atomops.models.trips.TripResponse
 import com.example.atomops.models.uploadimage.UploadImageResp
 import okhttp3.MultipartBody
-import okhttp3.ResponseBody
-import retrofit2.Call
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Header
-import retrofit2.http.HeaderMap
 import retrofit2.http.Headers
 import retrofit2.http.Multipart
 import retrofit2.http.POST
@@ -42,7 +39,6 @@ import retrofit2.http.PUT
 import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
-import retrofit2.http.Url
 
 interface ServiceInterface   {
 
@@ -231,17 +227,25 @@ interface ServiceInterface   {
         @Body mod: DispatchMod
     ): Response<FindBoxResp>
 
-
-    @GET("atom-movement/api/v1/trips/{trip}")
-    suspend fun getDocumentData(
-        @Header("Authorization") auth: String,
-        @Path("trip") trip: String,
-        @Query("companyCode") companyCode: String
-    ): Response<DocumentResp>
+///api/v1/trips/{tripNo}/docket-documents?branch={branchCode}
+   // @GET("atom-movement/api/v1/trips/{trip}")
+   @GET("atom-movement/api/v1/trips/{tripNo}/docket-documents")
+   suspend fun getDocumentData(
+       @Header("Authorization") auth: String,
+       @Path("tripNo") tripNo: String,
+       @Query("branch") branchCode: String
+   ): Response<DocumentResp>
 
     //https://apidev.omone.in/atom-movement/api/v1/trips/TRIP-1001-26000524/documents/scan
     @POST("atom-movement/api/v1/trips/{trip}/documents/scan")
     suspend fun scandocument(
+        @Header("Authorization") auth: String,
+        @Path("trip") trip: String,
+        @Body body: ScanDocMod
+    ): Response<DocumentResp>
+
+    @POST("atom-movement/api/v1/trips/{trip}/documents/scan")
+    suspend fun documentreceive(
         @Header("Authorization") auth: String,
         @Path("trip") trip: String,
         @Body body: ScanDocMod

@@ -31,6 +31,7 @@ import com.google.android.material.tabs.TabLayout
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlin.jvm.java
 
 class LoadingUnloading : AppCompatActivity() {
     lateinit var binding: ActivityLoadingUnloadingBinding
@@ -52,6 +53,7 @@ class LoadingUnloading : AppCompatActivity() {
     private var searchText = ""          // "" = normal list, otherwise filter API with this text
     private var loadJob: Job? = null     // cancelled when a new page-1 load starts (tab switch / search)
     private var requestId = 0            // only the latest request may update the list / loaders
+    private var firstResume = true       // onCreate already loads; skip the onResume right after it
     val appprogress: AppProgressDialog by lazy { AppProgressDialog(this) }
     private fun ShowDailog(){
         if(!appprogress.isShowing){
@@ -133,6 +135,18 @@ class LoadingUnloading : AppCompatActivity() {
 
     }
 
+
+
+    /** Every time the screen comes back (from TripsDetails, DocumentScan, ...) reload the list. */
+    override fun onResume() {
+        super.onResume()
+        if (firstResume) { firstResume = false; return }   // first load is done in onCreate
+        if (!Utils.haveInternet(this)) return
+        // silent = keep the current list on screen, no full-screen loader -> feels instant
+        if (searchText.isEmpty()) LoadData(selectedStatus, 1, silent = true)
+        else fliterdata(searchText, 1, silent = true)
+    }
+
     private fun setupToolbar() {
         cp = CustomProgress2(this)
         binding.ivBack.setOnClickListener { finish() }
@@ -174,9 +188,34 @@ class LoadingUnloading : AppCompatActivity() {
         adapter = TripAdapter(
             //PLANNED,CREATED,READY_FOR_DISPATCH,GATE_OUT_IN_TRANSIT,GATE_IN,COMPLETED,CANCELLED
             onItemClick = { trip ->
-                if( trip.workHere.scanMode.equals("NONE")){
+
+                if(trip.status.equals("PLANNED")){
+                    startActivity(
+                        Intent(this, DocumentScan::class.java).putExtra("currentstatus","PLANNED").putExtra("tripid", trip.tripNo)
+                    )
+                }
+                else if( trip.workHere.scanMode.equals("NONE")){
                     Utils.showDialog(this@LoadingUnloading,"error","Work already completed in this Trip",R.drawable.ic_baseline_error_24)
                 }
+                else if( trip.workHere.scanMode.equals("LOAD")){
+                    startActivity(
+                        Intent(this, TripsDetails::class.java).putExtra("currentstatus","CREATED").putExtra("tripid", trip.tripNo)
+                    )
+                    //  Utils.showDialog(this@LoadingUnloading,"error","Work already completed in this Trip",R.drawable.ic_baseline_error_24)
+                }
+                else if( trip.workHere.scanMode.equals("UNLOAD")){
+
+                    startActivity(
+                        Intent(this, DocuementUnload::class.java).putExtra("currentstatus","GATE_IN").putExtra("tripid", trip.tripNo)
+                    )
+
+
+                    /*startActivity(
+                        Intent(this, TripsDetails::class.java).putExtra("currentstatus","GATE_IN").putExtra("tripid", trip.tripNo)
+                    )*/
+                    //    Utils.showDialog(this@LoadingUnloading,"error","Work already completed in this Trip",R.drawable.ic_baseline_error_24)
+                }
+
                 else if(trip.status.equals("CANCELLED")){
                     Utils.showDialog(this@LoadingUnloading,"error","This trip has been cancelled. No further actions can be performed.",R.drawable.ic_baseline_error_24)
                 }
@@ -223,27 +262,59 @@ class LoadingUnloading : AppCompatActivity() {
                 Toast.makeText(this, trip.tripNo, Toast.LENGTH_SHORT).show()
             },
             onMoreClick = { trip, anchor ->
+
                 PopupMenu(this, anchor).apply {
-                    menu.add("Document Scan")
-                   // menu.add("Cancel Trip")
-                    setOnMenuItemClickListener {
-                        if(trip.status.equals("PLANNED")||(trip.status.equals("CREATED")))
-                        startActivity(
-                            Intent(this@LoadingUnloading, TripsDetails::class.java).putExtra("currentstatus","PLANNED").putExtra("tripid", trip.tripNo)
-                        )
-                        else {
-                            Utils.showDialog(this@LoadingUnloading,"error","Invalid Status",R.drawable.ic_baseline_error_24)
+
+                    menu.add("Loading Document Scan")
+                    menu.add("Unloading Document Scan")
+
+                    setOnMenuItemClickListener { item ->
+
+                        when (item.title.toString()){
+
+                            "Loading Document Scan" -> {
+
+                                when (trip.status) {
+
+
+
+                                    "PLANNED", "CREATED" ,"GATE_IN"-> {
+                                        startActivity(
+                                            Intent(
+                                                this@LoadingUnloading,
+                                                DocumentScan::class.java
+                                            ).apply {
+                                                putExtra("currentstatus", trip.status)
+                                                putExtra("tripid", trip.tripNo)
+                                            }
+                                        )
+                                    }
+
+                                    else -> {
+                                        Utils.showDialog(
+                                            this@LoadingUnloading,
+                                            "error",
+                                            "Invalid Status",
+                                            R.drawable.ic_baseline_error_24
+                                        )
+                                    }
+                                }
+                            }
+
+                            "Unloading Document Scan" -> {
+                                startActivity(Intent(this@LoadingUnloading, DocuementUnload::class.java).apply {
+                                    putExtra("tripid", trip.tripNo)
+                                })
+                                // Add unloading document scan logic here
+                            }
                         }
 
-                        Toast.makeText(
-                            this@LoadingUnloading,
-                            "${it.title}: ${trip.tripNo}",
-                            Toast.LENGTH_SHORT
-                        ).show()
                         true
                     }
+
                     show()
                 }
+
             }
         )
         val lm = LinearLayoutManager(this)
@@ -304,9 +375,9 @@ class LoadingUnloading : AppCompatActivity() {
     }
 
     /** page 1 = fresh list (tab / pull), page > 1 = append (scroll). */
-    private fun LoadData(status: String, page: Int = 1) {
+    private fun LoadData(status: String, page: Int = 1, silent: Boolean = false) {
         if (page > 1 && (isLoading || isLastPage)) return
-        startLoading(page)
+        startLoading(page, silent)
         val myId = ++requestId
 
         loadJob = lifecycleScope.launch {
@@ -349,9 +420,9 @@ class LoadingUnloading : AppCompatActivity() {
         }
     }
 
-    private fun fliterdata(q: String, page: Int = 1) {
+    private fun fliterdata(q: String, page: Int = 1, silent: Boolean = false) {
         if (page > 1 && (isLoading || isLastPage)) return
-        startLoading(page)
+        startLoading(page, silent)
         val myId = ++requestId
 
         loadJob = lifecycleScope.launch {
@@ -401,12 +472,12 @@ class LoadingUnloading : AppCompatActivity() {
     }
 
     // ---- pagination helpers ----
-    private fun startLoading(page: Int) {
+    private fun startLoading(page: Int, silent: Boolean = false) {
         if (page == 1) {
             loadJob?.cancel()            // drop an older request (e.g. previous tab)
             currentPage = 1
             isLastPage = false
-            cp.show()                    // full-screen loader for the first page
+            if (!silent) cp.show()       // full-screen loader for the first page (not on resume refresh)
         } else {
             binding.pbLoadMore.visibility = View.VISIBLE   // small loader at the bottom
         }

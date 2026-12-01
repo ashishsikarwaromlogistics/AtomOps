@@ -193,9 +193,9 @@ class LoginAct : BaseActivity() {
      lifecycleScope.launch {
          val deviceinfo= DeviceInfo(Utils.getDeviceIMEI(this@LoginAct),"Scanner", Utils.getLocalIpAddress(),"Android")
         // val mod= LoginMod(deviceinfo, password = "J%oL0U61RNJW",username = "ps3446994")
-        // val mod= LoginMod(deviceinfo, password = "NOHhB8Cf\$x9n",username = "vilas.barge")
+         val mod= LoginMod(deviceinfo, password = "NOHhB8Cf\$x9n",username = "vilas.barge")
          //val mod= LoginMod(deviceinfo, password = "Vijay@123",username = "Vijay.Singh")
-         val mod= LoginMod(deviceinfo, password = "asdfghjkl",username = "amit.shah")
+        // val mod= LoginMod(deviceinfo, password = "asdfghjkl",username = "amit.shah")
          try {
              ShowDailog()
              val resp= ApiClient.getRetrofitclient().create(ServiceInterface::class.java).Login(mod)
