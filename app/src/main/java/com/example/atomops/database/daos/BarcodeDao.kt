@@ -17,6 +17,8 @@ interface BarcodeDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(item: BarcodeTable): Long
 
+    @Query("DELETE FROM BarcodeTable")
+    suspend fun deleteAll()
 
     @Query("select count(*) from BarcodeTable where box=:boxno")
     suspend fun checkexist(boxno:String): Long

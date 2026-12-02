@@ -28,9 +28,8 @@
 
             <ImageView
                 android:id="@+id/ivBack"
-                android:layout_width="@dimen/_30sdp"
-                android:layout_height="@dimen/_30sdp"
-                android:padding="4dp"
+                android:layout_width="@dimen/_16sdp"
+                android:layout_height="@dimen/_16sdp"
                 android:src="@drawable/ic_back"
                 app:tint="@android:color/white" />
 

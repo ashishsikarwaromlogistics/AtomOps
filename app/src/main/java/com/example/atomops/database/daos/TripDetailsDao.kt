@@ -20,6 +20,10 @@ interface TripDetailsDao {
     @Query("UPDATE TripDetailsTable SET manifeststatus = :manifestStatus WHERE manifestNo = :manifestNo")
     suspend fun updaterunningManifestStatus(manifestNo: String, manifestStatus: String): Int
 
+
+
+    @Query("DELETE FROM TripDetailsTable")
+    suspend fun deleteAll()
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(items: List<TripDetailsTable>)
 

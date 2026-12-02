@@ -65,6 +65,7 @@ import org.json.JSONObject
 import java.io.File
 import java.util.Locale
 import kotlin.String
+import kotlin.collections.orEmpty
 
 class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
 
@@ -99,6 +100,7 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
             appprogress.dismiss()
         }
     }
+    var SEAL="NO"
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -108,6 +110,7 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
             insets
         }
+        SEAL=intent.getStringExtra("SEAL").toString()
         tripdestination=intent.getStringExtra("tripdestination").toString()
         pd= ProgressDialog(this)
         //  addseal()
@@ -183,6 +186,10 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
         binding.save.setOnClickListener {
             // LaodingImage()
             //   closeUnloading()
+            if(SEAL=="YES"){
+                addseal()
+            }
+            else
             getManifestProgress()
         }
 
@@ -677,12 +684,35 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                 val resp=ApiClient.getRetrofitclient().create(ServiceInterface::class.java).bulkUnLoadBoxes("Bearer "+AtomOpsApp.getPreferences(Constants.JWTTOKEN,""),currentManifest,mod)
                 if (resp.isSuccessful) {
                     if(resp.body()?.status == "SUCCESS"){
-                        barcodedao.updateLoadstatus(currentManifest)
-                        //LoadingClose()
 
-                        Utils.showDialog(this@UnloadingAct,"SUCCESS",resp.body()?.message.toString()+"\nPlease Add Image of Unloading",R.drawable.green_check,{
-                            LaodingImage()
-                        })
+                        var errors = ""
+                        var errorreject = ""
+                        for (r in resp.body()?.data?.results.orEmpty()) {
+                            if ( r.outcome == "UNLOADED"|| r.outcome == "ALREADY_UNLOADED") {
+                                barcodedao.updateeventid(r.boxCode, r.publicEventId.toString())
+                            } else if( r.outcome == "REJECTED") {
+                                errorreject += r.boxCode + " " + r.outcome + " " + r.boxStatus.toString() + "\n"
+                            } else if( r.outcome == "ERROR") {
+                                errors += r.boxCode + " " + r.outcome + " " + r.boxStatus.toString() + "\n"
+                            }
+                        }
+
+                        if (errors.isNotEmpty()) {
+                            showError(errors)
+                        }
+                        if (errorreject.isNotEmpty()) {
+                            showError(errorreject)
+                        }
+                        else {
+                            barcodedao.updateLoadstatus(currentManifest)
+                            //LoadingClose()
+
+                            Utils.showDialog(this@UnloadingAct,"SUCCESS",resp.body()?.message.toString()+"\nPlease Add Image of Unloading",R.drawable.green_check,{
+                                LaodingImage()
+                            })
+                        }
+
+
                     }
                     else   Utils.showDialog(this@UnloadingAct,"Fail",resp.body()?.message.toString(),R.drawable.ic_baseline_error_24)
 

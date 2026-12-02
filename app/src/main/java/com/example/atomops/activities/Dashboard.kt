@@ -2,17 +2,23 @@ package com.example.atomops.activities
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.databinding.DataBindingUtil
+import androidx.lifecycle.lifecycleScope
 import com.example.atomops.AppProgressDialog
 import com.example.atomops.AtomOpsApp
 import com.example.atomops.Constants
 import com.example.atomops.R
+import com.example.atomops.database.daos.AcessBranchesDao
 import com.example.atomops.databinding.ActivityDashboardBinding
 import com.example.atomops.dialogs.DockYardBottomSheet
+import kotlinx.coroutines.launch
 
 class Dashboard : AppCompatActivity() {
      lateinit var binding: ActivityDashboardBinding
@@ -30,18 +36,19 @@ class Dashboard : AppCompatActivity() {
             appprogress.dismiss()
         }
     }
-
+    lateinit var dao: AcessBranchesDao
      override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
          binding= DataBindingUtil.setContentView(this,R.layout.activity_dashboard)
+         dao = (application as AtomOpsApp).database.acessBranchesDao()
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.rootDashboard)) { v, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
             insets
         }
      //   AtomOpsApp.savePreferences(Constants.BCODE,"1315")
-
+        loadBranches()
 
          setclick()
 
@@ -110,6 +117,45 @@ class Dashboard : AppCompatActivity() {
         }
 
     }
+    private fun loadBranches() {
+        lifecycleScope.launch {
+            val list = dao.getAll()                       // List<AcessBranches>
+            val labels = list.map { it.branch }
 
+            if (list.isEmpty()) {
+                binding.spBranches.isEnabled = false
+                binding.spBranches.adapter = branchAdapter(listOf("No branches"))
+                return@launch
+            }
+
+            binding.spBranches.isEnabled = true
+            binding.spBranches.adapter = branchAdapter(labels)
+
+            // 1. Find the saved branch
+            val saved = AtomOpsApp.getPreferences(Constants.BCODE, "")
+            val index = list.indexOfFirst { it.branch.trim() == saved.trim() }
+
+            // 2. Select it BEFORE attaching the listener
+            if (index >= 0) binding.spBranches.setSelection(index, false)
+
+            // 3. Attach the listener after, so the initial selection doesn't trigger it
+            binding.spBranches.onItemSelectedListener =
+                object : AdapterView.OnItemSelectedListener {
+                    override fun onItemSelected(
+                        parent: AdapterView<*>?, view: View?, position: Int, id: Long
+                    ) {
+                        val selected = list[position]
+                        AtomOpsApp.savePreferences(Constants.BCODE, selected.branch)
+                        // reload dashboard data for the selected branch here
+                    }
+                    override fun onNothingSelected(parent: AdapterView<*>?) {}
+                }
+        }
+    }
+
+    private fun branchAdapter(items: List<String>) =
+        ArrayAdapter(this, R.layout.item_branch_selected, items).apply {
+            setDropDownViewResource(R.layout.item_branch_dropdown)
+        }
 
 }

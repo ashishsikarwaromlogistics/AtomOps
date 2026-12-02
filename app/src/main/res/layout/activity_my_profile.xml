@@ -243,7 +243,7 @@
                     <RelativeLayout
                         android:layout_width="match_parent"
                         android:layout_height="108dp"
-                        android:padding="16dp">
+                        android:padding="10dp">
 
                         <TextView
                             android:id="@+id/tvAlertTitle"
@@ -291,7 +291,7 @@
                     <RelativeLayout
                         android:layout_width="match_parent"
                         android:layout_height="108dp"
-                        android:padding="16dp">
+                        android:padding="10dp">
 
                         <TextView
                             android:id="@+id/tvDeviceTitle"
@@ -467,6 +467,33 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="24dp"
                     android:text="Logout"
+                    android:textColor="#D9453A"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/llcache"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_margin="16dp"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="@drawable/bg_logout_box"
+                    android:padding="13dp"
+                    android:src="@drawable/ic_back"
+                    app:tint="#E5483B" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="24dp"
+                    android:text="CLear Cache"
                     android:textColor="#D9453A"
                     android:textSize="16sp"
                     android:textStyle="bold" />

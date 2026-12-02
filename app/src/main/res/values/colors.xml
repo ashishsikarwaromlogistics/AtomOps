@@ -141,4 +141,7 @@
 
     <color name="progress_text_primary">#F9FAFB</color>
     <color name="progress_text_secondary">#9CA3AF</color>
+
+    <color name="navy_primary">#06396B</color>
+    <color name="drag_handle">#C7C7CC</color>
 </resources>

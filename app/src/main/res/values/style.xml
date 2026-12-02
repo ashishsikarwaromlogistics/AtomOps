@@ -191,4 +191,12 @@
         <item name="android:textColor">#374151</item>
         <item name="android:background">@drawable/bg_filter_unselected</item>
     </style>
+
+    <style name="NetworkSheetTheme" parent="Theme.MaterialComponents.Light.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/NetworkSheetStyle</item>
+    </style>
+
+    <style name="NetworkSheetStyle" parent="Widget.MaterialComponents.BottomSheet.Modal">
+        <item name="android:background">@android:color/transparent</item>
+    </style>
    </resources>

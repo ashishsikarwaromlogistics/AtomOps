@@ -81,7 +81,8 @@ class TripsDetails : AppCompatActivity() {
         getTripDetails(tripId)
         binding.btnStartLoading.setOnClickListener {
             if(currentstatus.equals("GATE_IN")){//UNLOADING
-                startActivity(Intent(this, UnloadingAct::class.java).putExtra("currentstatus",currentstatus).putExtra("tripid",intent.getStringExtra("tripid")).putExtra("tripdestination",tripdestination))
+                startActivity(Intent(this, UnloadingAct::class.java).putExtra("currentstatus",currentstatus).putExtra("tripid",intent.getStringExtra("tripid")).putExtra("tripdestination",tripdestination).putExtra("SEAL",intent.getStringExtra("SEAL")))
+
             } else if(currentstatus.equals("PLANNED")){
                 startActivity(Intent(this, DocumentScan::class.java).putExtra("currentstatus",currentstatus).putExtra("tripid",intent.getStringExtra("tripid")))
             }
@@ -93,7 +94,8 @@ class TripsDetails : AppCompatActivity() {
                     startActivity(Intent(this,LoadingAct::class.java)
                         .putExtra("code",code)
                         .putExtra("currentstatus",currentstatus).
-                        putExtra("tripid",intent.getStringExtra("tripid")))
+                        putExtra("tripid",intent.getStringExtra("tripid"))
+                        .putExtra("SEAL",intent.getStringExtra("SEAL")))
             }
 
         }

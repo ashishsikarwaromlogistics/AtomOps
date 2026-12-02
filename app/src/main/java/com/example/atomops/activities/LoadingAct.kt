@@ -110,7 +110,7 @@ class LoadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
     // "message" is Any? in the models, so a missing value can appear as the text "null"
     private fun bodyMessage(msg: Any?): String =
         msg?.toString()?.takeIf { it.isNotBlank() && it != "null" } ?: GENERIC_ERROR
-
+    var SEAL="NO"
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -121,6 +121,7 @@ class LoadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
             insets
         }
 
+        SEAL = intent.getStringExtra("SEAL").toString()
         code = intent.getStringExtra("code").toString()
         tripId = intent.getStringExtra("tripid").toString()
         binding.tvTripId.setText(tripId)
@@ -148,7 +149,12 @@ class LoadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
         clearBarcodeEdittext()
 
         binding.save.setOnClickListener {
-            getManifestProgress()
+            if(SEAL=="YES"){
+                addseal()
+            }
+            else {
+                getManifestProgress()
+            }
         }
 
         binding.barcodeText.setOnEditorActionListener { _, actionId, _ ->
@@ -1192,12 +1198,12 @@ class LoadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                                 progress.boxesPending > 0 -> saveData()
 
                                 // All boxes done, 100% photo still needed
-                                progress.closeBlockers!!.contains("LOADING_PHOTO_REQUIRED") -> LaodingImage()
+                                progress.closeBlockers?.contains("LOADING_PHOTO_REQUIRED")== true -> LaodingImage()
 
                                 // Any other blocker the server reports (e.g. BOXES_UNACCOUNTED)
                                 else -> Utils.showDialog(
                                     this@LoadingAct, "Alert",
-                                    "Cannot close loading: ${progress.closeBlockers.joinToString()}",
+                                    "Cannot close loading: ${progress.closeBlockers?.joinToString()}",
                                     R.drawable.ic_baseline_error_24
                                 )
                             }

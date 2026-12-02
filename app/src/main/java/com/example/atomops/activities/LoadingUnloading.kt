@@ -197,17 +197,57 @@ class LoadingUnloading : AppCompatActivity() {
                 else if( trip.workHere.scanMode.equals("NONE")){
                     Utils.showDialog(this@LoadingUnloading,"error","Work already completed in this Trip",R.drawable.ic_baseline_error_24)
                 }
+                else if( trip.workHere.scanMode.equals("SEAL")){
+                    if(trip.workHere.loadManifests.isNotEmpty() && trip.workHere.unloadManifests.isNotEmpty()){
+                        if(trip.myRoles.contains("LOADER"))
+                        {
+                            startActivity(
+                                Intent(this, TripsDetails::class.java).putExtra("currentstatus","CREATED")
+                                    .putExtra("tripid", trip.tripNo)
+                                    .putExtra("SEAL", "YES")
+                            )
+                        }
+                        else{
+                            Utils.showDialog(this@LoadingUnloading,"error","You are not authorized to perform loading for this trip",R.drawable.ic_baseline_error_24)
+                        }
+                    }
+                    else {
+                        if(trip.myRoles.contains("UNLOADER"))
+                            startActivity(
+                                Intent(this, DocuementUnload::class.java)
+                                    .putExtra("currentstatus","GATE_IN").
+                                    putExtra("tripid", trip.tripNo)
+                                    .putExtra("SEAL", "YES")
+                            ) else
+                            Utils.showDialog(this@LoadingUnloading,"error","You are not authorized to perform unloading for this trip",R.drawable.ic_baseline_error_24)
+
+                    }
+                }
                 else if( trip.workHere.scanMode.equals("LOAD")){
-                    startActivity(
+                    if(trip.myRoles.contains("LOADER"))
+                    {
+                        startActivity(
+                            Intent(this, TripsDetails::class.java).putExtra("currentstatus","CREATED").
+                            putExtra("tripid", trip.tripNo)
+                                .putExtra("SEAL", "NO")
+                        )
+                    }
+                    else{
+                        Utils.showDialog(this@LoadingUnloading,"error","You are not authorized to perform loading for this trip",R.drawable.ic_baseline_error_24)
+                    }
+                   /* startActivity(
                         Intent(this, TripsDetails::class.java).putExtra("currentstatus","CREATED").putExtra("tripid", trip.tripNo)
-                    )
+                    )*/
                     //  Utils.showDialog(this@LoadingUnloading,"error","Work already completed in this Trip",R.drawable.ic_baseline_error_24)
                 }
                 else if( trip.workHere.scanMode.equals("UNLOAD")){
-
+                    if(trip.myRoles.contains("UNLOADER"))
                     startActivity(
-                        Intent(this, DocuementUnload::class.java).putExtra("currentstatus","GATE_IN").putExtra("tripid", trip.tripNo)
-                    )
+                        Intent(this, DocuementUnload::class.java).putExtra("currentstatus","GATE_IN").
+                        putExtra("tripid", trip.tripNo)
+                            .putExtra("SEAL", "NO")
+                    ) else
+                        Utils.showDialog(this@LoadingUnloading,"error","You are not authorized to perform unloading for this trip",R.drawable.ic_baseline_error_24)
 
 
                     /*startActivity(

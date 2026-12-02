@@ -1,12 +1,19 @@
 package com.example.atomops.activities
 
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
+import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.databinding.DataBindingUtil
@@ -17,13 +24,18 @@ import com.example.atomops.AtomOpsApp
 import com.example.atomops.Constants
 import com.example.atomops.R
 import com.example.atomops.database.daos.AcessBranchesDao
+import com.example.atomops.database.daos.BarcodeDao
+import com.example.atomops.database.daos.LocalLoadbarcodeDao
+import com.example.atomops.database.daos.TripDetailsDao
 import com.example.atomops.databinding.ActivityMyProfileBinding
 import com.example.atomops.dialogs.DeviceSessionsBottomSheet
 import com.example.atomops.models.password.ChangePassMod
+import com.example.atomops.models.tripdetails.Manifest
 import com.example.atomops.networking.ApiClient
 import com.example.atomops.networking.ServiceInterface
 import com.example.atomops.utils.Utils
 import kotlinx.coroutines.launch
+import java.io.File
 
 class MyProfile : AppCompatActivity() {
 lateinit var binding: ActivityMyProfileBinding
@@ -39,6 +51,10 @@ lateinit var binding: ActivityMyProfileBinding
         }
     }
     lateinit var dao: AcessBranchesDao
+
+    lateinit var trip_dao: TripDetailsDao
+    lateinit var barcode_dao: BarcodeDao
+    lateinit var local_load_dao: LocalLoadbarcodeDao
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -49,13 +65,20 @@ lateinit var binding: ActivityMyProfileBinding
             insets
         }
         dao = (application as AtomOpsApp).database.acessBranchesDao()
+        trip_dao = (application as AtomOpsApp).database.tripDetailDao()
+        barcode_dao = (application as AtomOpsApp).database.getBarcodeDao()
+        local_load_dao = (application as AtomOpsApp).database.getLocalLoadbarcode()
         loadBranches()
+        binding.llcache.setOnClickListener {
+            deleteCacheDir()
+        }
         binding.ivBack.setOnClickListener { finish() }
         binding.tvName.setText(AtomOpsApp.getPreferences(Constants.EMPNAME,""))
         binding.tvEmpId.setText(AtomOpsApp.getPreferences(Constants.EMP_CODE,""))
-        binding.tvEmployeeId.setText(AtomOpsApp.getPreferences(Constants.ID,""))
+        binding.tvEmployeeId.setText(AtomOpsApp.getPreferences(Constants.EMP_CODE_N,""))
         binding.tvEmail.setText(AtomOpsApp.getPreferences(Constants.EMAIL,""))
-
+        binding.ivProfile.setOnClickListener { showImagePickerDialog() }
+        binding.ivEdit.setOnClickListener { showImagePickerDialog() }
         binding.tvBranch.setText(AtomOpsApp.getPreferences(Constants.BNAME,"")+AtomOpsApp.getPreferences(Constants.BCODE,""))
 
         binding.btnUpdate.setOnClickListener {
@@ -141,6 +164,74 @@ lateinit var binding: ActivityMyProfileBinding
                     }
                     override fun onNothingSelected(parent: AdapterView<*>?) {}
                 }
+        }
+    }
+    private var cameraImageUri: Uri? = null
+
+    // Gallery picker (no storage permission needed)
+    private val galleryLauncher =
+        registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+            uri?.let { setProfileImage(it) }
+        }
+
+    // Camera capture
+    private val cameraLauncher =
+        registerForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+            if (success) cameraImageUri?.let { setProfileImage(it) }
+        }
+
+    // Camera permission
+    private val cameraPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) launchCamera()
+            else Toast.makeText(this, "Camera permission is required", Toast.LENGTH_SHORT).show()
+        }
+
+    private fun showImagePickerDialog() {
+        val options = arrayOf("Take Photo", "Choose from Gallery")
+        AlertDialog.Builder(this)
+            .setTitle("Profile Photo")
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> checkCameraPermissionAndLaunch()
+                    1 -> galleryLauncher.launch("image/*")
+                }
+            }
+            .show()
+    }
+
+    private fun checkCameraPermissionAndLaunch() {
+        if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.CAMERA)
+            == PackageManager.PERMISSION_GRANTED
+        ) {
+            launchCamera()
+        } else {
+            cameraPermissionLauncher.launch(android.Manifest.permission.CAMERA)
+        }
+    }
+
+    private fun launchCamera() {
+        val dir = File(cacheDir, "images").apply { mkdirs() }
+        val file = File(dir, "profile_${System.currentTimeMillis()}.jpg")
+        cameraImageUri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+        cameraLauncher.launch(cameraImageUri!!)
+    }
+
+    private fun setProfileImage(uri: Uri) {
+        binding.ivProfile.setImageURI(uri)
+        // TODO: upload the image to your server here
+        // TODO: save the uri/path in preferences if you want it to persist
+    }
+    private fun deleteCacheDir() {
+        lifecycleScope.launch {
+            try {
+                trip_dao.deleteAll()
+                barcode_dao.deleteAll()
+                local_load_dao.deleteAll()
+                Toast.makeText(this@MyProfile, "All data deleted successfully", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(this@MyProfile, "Failed to delete data: ${e.message}", Toast.LENGTH_LONG).show()
+            }
         }
     }
 }

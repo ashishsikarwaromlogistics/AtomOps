@@ -25,9 +25,12 @@ data class Item(
     val vehicleOwnership: String,
     val vehicleType: String,
     val vendorCode: String,
-    val workHere: WorkHere
+    val workHere: WorkHere,
+    val myRoles: List<String>,
 )
 
 data class WorkHere(
-    val scanMode: String
+    val scanMode: String,
+    val unloadManifests:  List<String>,
+    val loadManifests:  List<String>
 )
