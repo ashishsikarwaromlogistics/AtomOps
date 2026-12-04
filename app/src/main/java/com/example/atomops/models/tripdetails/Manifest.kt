@@ -8,8 +8,10 @@ data class Manifest(
     val destinationBranch: String,
     val dockets: List<Docket>,
     val legSequence: Int,
+    val loadingOrder: Int,
     val manifestNo: String,
+    val photos: Photos,
     val sourceBranch: String,
     val status: String,
-    val loadingOrder: Int
+    val unloadingDocumentStatus: Any
 )

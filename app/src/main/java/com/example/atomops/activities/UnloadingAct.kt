@@ -660,6 +660,19 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun saveData(){
         lifecycleScope.launch {
+            val notReady = barcodedao.getByManifest(currentManifest).filter {
+                it.eventid.isBlank() && it.isshort.isBlank()
+            }
+            if (notReady.isNotEmpty()) {
+                speak("${notReady.size} boxes remaining")
+                Utils.showDialog(
+                    this@UnloadingAct,
+                    "Please scan or mark Short (${notReady.size})",
+                    notReady.joinToString("\n") { it.box },
+                    R.drawable.ic_baseline_error_24
+                )
+                return@launch
+            }
             val shortbox=mutableListOf<ShortBoxe>()// MutableList<ShortBoxe>()
             val myshorbox=barcodedao.getByManifestshort(manifest = currentManifest)
             for(i in myshorbox){
@@ -682,7 +695,7 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
             val mod= LoadTripMod(actor = AtomOpsApp.getPreferences(Constants.EMP_ID,""), branch = AtomOpsApp.getPreferences(Constants.BCODE,""),companyCode= AtomOpsApp.getPreferences(Constants.COMP_CODE,"").toInt(), items =item, shortBoxes = shortbox)
             try {
                 val resp=ApiClient.getRetrofitclient().create(ServiceInterface::class.java).bulkUnLoadBoxes("Bearer "+AtomOpsApp.getPreferences(Constants.JWTTOKEN,""),currentManifest,mod)
-                if (resp.isSuccessful) {
+               /* if (resp.isSuccessful) {
                     if(resp.body()?.status == "SUCCESS"){
 
                         var errors = ""
@@ -716,7 +729,32 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                     }
                     else   Utils.showDialog(this@UnloadingAct,"Fail",resp.body()?.message.toString(),R.drawable.ic_baseline_error_24)
 
+                }*/
+                if (resp.isSuccessful){
+                    val body = resp.body()
+                    if(body?.status == "SUCCESS"){
+                        // success outcomes from the guide; no publicEventId in this response
+                        val ok = setOf("UNLOADED", "ALREADY_UNLOADED", "EXCESS")
+                        val failed = body.data?.results.orEmpty().filter { it.outcome !in ok }
+
+                        if (failed.isEmpty()) {
+                            barcodedao.updateLoadstatus(currentManifest)
+                            Utils.showDialog(this@UnloadingAct,"SUCCESS",bodyMessage(body.message)+"\nPlease Add Image of Unloading",R.drawable.green_check,{
+                                LaodingImage()
+                            })
+                        } else {
+                            // REJECTED: show reason, ERROR: server problem, press Save again
+                            val errors = failed.joinToString("\n") {
+                                "${it.boxCode} ${it.outcome} ${it.message ?: it.errorCode ?: ""}"
+                            }
+                            speak("Unloading failed")
+                            showError(errors)
+                        }
+                    }
+                    else Utils.showDialog(this@UnloadingAct,"Fail",resp.body()?.message.toString(),R.drawable.ic_baseline_error_24)
                 }
+
+
                 else {
                     try{
                         Utils.showDialog(this@UnloadingAct, "error", resp.errorMessage(), R.drawable.ic_baseline_error_24)

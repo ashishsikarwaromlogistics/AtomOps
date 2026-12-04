@@ -6,5 +6,6 @@ data class Result(
     val clientRef: String,
     val errorCode: String,
     val outcome: String,
-    val publicEventId: Any
+    val publicEventId: Any,
+    val message: String? = null
 )

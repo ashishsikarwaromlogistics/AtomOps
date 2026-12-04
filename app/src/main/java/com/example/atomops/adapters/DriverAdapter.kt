@@ -4,8 +4,9 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
-import com.example.atomops.models.tripdetails.Driver
 import com.example.atomops.databinding.ItemDriverBinding
+import com.example.atomops.models.tripdetails.Driver
+
 class DriverAdapter(
     private val drivers: List<Driver>,
     private val onCall: (Driver) -> Unit

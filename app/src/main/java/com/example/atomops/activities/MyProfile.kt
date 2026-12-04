@@ -30,7 +30,6 @@ import com.example.atomops.database.daos.TripDetailsDao
 import com.example.atomops.databinding.ActivityMyProfileBinding
 import com.example.atomops.dialogs.DeviceSessionsBottomSheet
 import com.example.atomops.models.password.ChangePassMod
-import com.example.atomops.models.tripdetails.Manifest
 import com.example.atomops.networking.ApiClient
 import com.example.atomops.networking.ServiceInterface
 import com.example.atomops.utils.Utils

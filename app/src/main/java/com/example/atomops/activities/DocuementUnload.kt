@@ -24,6 +24,7 @@ import com.example.atomops.networking.ApiClient
 import com.example.atomops.networking.ServiceInterface
 import com.example.atomops.utils.Utils
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 class DocuementUnload : AppCompatActivity() {
     private lateinit var adapter: DocketAdapter
@@ -167,11 +168,11 @@ class DocuementUnload : AppCompatActivity() {
             startActivity(
                 Intent(this, TripsDetails::class.java).putExtra("currentstatus","GATE_IN").putExtra("tripid", intent.getStringExtra("tripid").toString())
             )
-           /* Utils.showDialog2(this,"save ","are you sure to save this Document",R.drawable.ic_baseline_error_24,{
-                callSubmitApi()
-            },{
+            /* Utils.showDialog2(this,"save ","are you sure to save this Document",R.drawable.ic_baseline_error_24,{
+                 callSubmitApi()
+             },{
 
-            })*/
+             })*/
             //  callSubmitApi()
         }
     }
@@ -205,22 +206,58 @@ class DocuementUnload : AppCompatActivity() {
     }
 
     private fun callAPiforScan(docketNo: String) {
-        val mod = ScanDocMod(empid, compcode.toInt(), docketNo)
+        val mod = ScanDocMod(AtomOpsApp.getPreferences(Constants.BCODE,""),empid, compcode.toInt(), docketNo)   // use ReceiveDocMod(docketNo, BCODE) after the ServiceInterface fix
         lifecycleScope.launch {
             try {
-                val response = api.documentreceive("Bearer " + AtomOpsApp.getPreferences(Constants.JWTTOKEN, ""), tripid, mod
-                )
-                if (response.code() != 200) {
-                    revertScan(docketNo)   // server rejected it, so undo locally
-                    Utils.geterrormessagewithcode(
-                        this@DocuementUnload, response.code(), response.message()
-                    )
+                val response = api.documentreceive("Bearer " + AtomOpsApp.getPreferences(Constants.JWTTOKEN, ""), tripid, mod)
+                if (response.isSuccessful) {
+                    // RECEIVED or ALREADY_RECEIVED: both mean the document is received -> tick
+                    markReceived(docketNo)
+                    Toast.makeText(this@DocuementUnload, "$docketNo received", Toast.LENGTH_SHORT).show()
+                } else {
+                    revertScan(docketNo)
+                    val (code, detail) = readError(response.errorBody()?.string(), response.code())
+                    Utils.showDialog(this@DocuementUnload, "Error", friendlyMessage(code, detail), R.drawable.ic_baseline_error_24)
+                    setupList()            // a refusal can change several dockets: reload from server
                 }
             } catch (e: Exception) {
                 revertScan(docketNo)
                 Utils.gettrycatcherror(this@DocuementUnload, e)
             }
         }
+    }
+    /** Server accepted the receipt: show the tick and update progress. */
+    private fun markReceived(docketNo: String) {
+        val index = allDockets.indexOfFirst { it.docketNo.equals(docketNo, true) }
+        if (index == -1) return
+        allDockets[index] = allDockets[index].copy(isScanned = true)
+        refreshList()
+        updateProgress()
+    }
+
+    /** Reads {"errorCode": "...", "detail": "..."} from the error body. */
+    private fun readError(raw: String?, httpCode: Int): Pair<String, String> {
+        return try {
+            val json = JSONObject(raw.orEmpty())
+            val code = json.optString("errorCode", "")
+            val detail = json.optString("detail", "")
+                .ifBlank { json.optString("message", "") }
+                .ifBlank { json.optString("title", "") }
+                .ifBlank { "Something went wrong ($httpCode)" }
+            code to detail
+        } catch (e: Exception) {
+            "" to "Something went wrong ($httpCode)"
+        }
+    }
+
+    /** Clear text for known codes; otherwise the server's detail. */
+    private fun friendlyMessage(code: String, detail: String): String = when (code) {
+        "TRIP_NOT_GATED_IN_HERE"         -> "Vehicle has not gated in at your branch yet."
+        "DOCKET_NOT_ON_TRIP"             -> "This docket is not on this trip."
+        "DOCUMENT_NOT_FOR_THIS_BRANCH"   -> "This document is for a later stop. Put it back in the pouch."
+        "DOCUMENT_PAST_ITS_STOP"         -> "This document's stop has already passed."
+        "DOCUMENT_RECEIPT_WINDOW_CLOSED" -> "Receipt window is closed for this document."
+        else -> detail
     }
 
     /** Undo a local scan if the API call failed, so progress matches the server. */

@@ -4,6 +4,6 @@ data class Load(
     val boxCount: Int,
     val docketCount: Int,
     val manifestCount: Int,
-    val totalWeightKg: Int,
+    val totalWeightKg: Double,
     val utilizationPercent: Double
 )

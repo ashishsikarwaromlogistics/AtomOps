@@ -611,7 +611,8 @@ class LocalUnLoading : AppCompatActivity() , LocalUnLoadDocketAdapter.OnItemClic
                     val boxId    = row.barcodebox.orEmpty()
                     if (docketNo.isBlank() || boxId.isBlank()) continue
 
-                    val isScanned = row.scanStatus.equals("Scanned", true)
+                    val isScanned = row.scanStatus.equals("Scanned", true) &&
+                            row.isDamage.equals("", true)
                     val isDamage  = row.isDamage.equals("Damage", true)
                     val isShort   = row.shortremarks.isNotBlank()
 

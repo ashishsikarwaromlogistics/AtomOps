@@ -207,7 +207,7 @@ class DocumentScan : AppCompatActivity() {
     }
 
     private fun callAPiforScan(docketNo: String) {
-        val mod = ScanDocMod(empid, compcode.toInt(), docketNo)
+        val mod = ScanDocMod(AtomOpsApp.getPreferences(Constants.BCODE,""),empid, compcode.toInt(), docketNo)
         lifecycleScope.launch {
             try {
                 val response = api.scandocument(

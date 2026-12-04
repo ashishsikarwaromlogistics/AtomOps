@@ -244,7 +244,7 @@ interface ServiceInterface   {
         @Body body: ScanDocMod
     ): Response<DocumentResp>
 
-    @POST("atom-movement/api/v1/trips/{trip}/documents/scan")
+    @POST("atom-movement/api/v1/trips/{trip}/documents/receive")
     suspend fun documentreceive(
         @Header("Authorization") auth: String,
         @Path("trip") trip: String,

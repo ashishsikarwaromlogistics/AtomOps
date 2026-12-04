@@ -656,10 +656,89 @@ class LoadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
     // ------------------------------------------------------------------
     // Save manifest
     // ------------------------------------------------------------------
+  /*  private fun saveData() {
+        ShowDailog()
+        lifecycleScope.launch {
+            try {
+                val shortbox = mutableListOf<ShortBoxe>()
+                for (i in barcodedao.getByManifestshort(manifest = currentManifest)) {
+                    shortbox.add(ShortBoxe(boxCode = i.box, docketNo = i.docketno, remarks = i.shortreason))
+                }
+
+                val item = mutableListOf<com.example.atomops.models.loadtrip.Item>()
+                for (i in barcodedao.getByManifestwithoutshort(currentManifest)) {
+                    item.add(
+                        com.example.atomops.models.loadtrip.Item(
+                            boxCode = i.box,
+                            damagePhotoUrl = i.damageurl,
+                            damageRemarks = i.damagereason,
+                            docketNo = i.docketno,
+                            scanEventId = i.eventid
+                        )
+                    )
+                }
+
+                val mod = LoadTripMod(
+                    actor = AtomOpsApp.getPreferences(Constants.EMP_ID, ""),
+                    branch = AtomOpsApp.getPreferences(Constants.BCODE, ""),
+                    companyCode = AtomOpsApp.getPreferences(Constants.COMP_CODE, "").toInt(),
+                    items = item,
+                    shortBoxes = shortbox
+                )
+
+                val resp = ApiClient.getRetrofitclient()
+                    .create(ServiceInterface::class.java)
+                    .bulkLoadBoxes(
+                        "Bearer " + AtomOpsApp.getPreferences(Constants.JWTTOKEN, ""),
+                        currentManifest,
+                        mod
+                    )
+
+                DismissDialog()
+
+                if (resp.isSuccessful) {
+                    val body = resp.body()
+                    if (body?.status == "SUCCESS") {
+                        barcodedao.updateLoadstatus(currentManifest)
+                        Utils.showDialog(
+                            this@LoadingAct, "SUCCESS", bodyMessage(body.message),
+                            R.drawable.green_check, {
+                                if (Utils.haveInternet(this@LoadingAct)) LaodingImage()
+                            }
+                        )
+                    } else {
+                        showError(bodyMessage(body?.message))
+                    }
+                } else {
+                    showError(resp.errorMessage())
+                }
+            } catch (e: Exception) {
+                DismissDialog()
+                Utils.gettrycatcherror(this@LoadingAct, e)
+            }
+        }
+    }*/
+
     private fun saveData() {
         ShowDailog()
         lifecycleScope.launch {
             try {
+                // Every box of this manifest must have a scan event id OR be marked short
+                val notReady = barcodedao.getByManifest(currentManifest).filter {
+                    it.eventid.isBlank() && it.isshort.isBlank()
+                }
+                if (notReady.isNotEmpty()) {
+                    DismissDialog()
+                    speak("${notReady.size} boxes remaining")
+                    Utils.showDialog(
+                        this@LoadingAct,
+                        "Please scan or mark Short (${notReady.size})",
+                        notReady.joinToString("\n") { it.box },
+                        R.drawable.ic_baseline_error_24
+                    )
+                    return@launch
+                }
+
                 val shortbox = mutableListOf<ShortBoxe>()
                 for (i in barcodedao.getByManifestshort(manifest = currentManifest)) {
                     shortbox.add(ShortBoxe(boxCode = i.box, docketNo = i.docketno, remarks = i.shortreason))

@@ -194,11 +194,37 @@ class LoadingUnloading : AppCompatActivity() {
                         Intent(this, DocumentScan::class.java).putExtra("currentstatus","PLANNED").putExtra("tripid", trip.tripNo)
                     )
                 }
+                else if(trip.status.equals("READY_FOR_DISPATCH")){
+                    Utils.showDialog(this@LoadingUnloading,"error","This trip is already ready for dispatch. No further dispatch action is required.",R.drawable.ic_baseline_error_24)
+
+                }
                 else if( trip.workHere.scanMode.equals("NONE")){
-                    Utils.showDialog(this@LoadingUnloading,"error","Work already completed in this Trip",R.drawable.ic_baseline_error_24)
+                    if(trip.status.equals("CREATED")){
+                        if(trip.myRoles.contains("LOADER"))
+                        {
+                        startActivity(
+                            Intent(this, TripsDetails::class.java).putExtra("currentstatus",currentstatus).putExtra("tripid", trip.tripNo)
+                        )}
+                    else     Utils.showDialog(this@LoadingUnloading,"error","You are not authorized to perform loading for this trip",R.drawable.ic_baseline_error_24)
+
+                    }
+                   else  Utils.showDialog(this@LoadingUnloading,"error","Work already completed in this Trip",R.drawable.ic_baseline_error_24)
                 }
                 else if( trip.workHere.scanMode.equals("SEAL")){
                     if(trip.workHere.loadManifests.isNotEmpty() && trip.workHere.unloadManifests.isNotEmpty()){
+                        if(trip.myRoles.contains("LOADER"))
+                        {
+                            startActivity(
+                                Intent(this, TripsDetails::class.java).putExtra("currentstatus","CREATED")
+                                    .putExtra("tripid", trip.tripNo)
+                                    .putExtra("SEAL", "YES")
+                            )
+                        }
+                        else{
+                            Utils.showDialog(this@LoadingUnloading,"error","You are not authorized to perform loading for this trip",R.drawable.ic_baseline_error_24)
+                        }
+                    }
+                    else if(trip.workHere.loadManifests.isEmpty() && trip.workHere.unloadManifests.isEmpty()){
                         if(trip.myRoles.contains("LOADER"))
                         {
                             startActivity(
@@ -255,7 +281,6 @@ class LoadingUnloading : AppCompatActivity() {
                     )*/
                     //    Utils.showDialog(this@LoadingUnloading,"error","Work already completed in this Trip",R.drawable.ic_baseline_error_24)
                 }
-
                 else if(trip.status.equals("CANCELLED")){
                     Utils.showDialog(this@LoadingUnloading,"error","This trip has been cancelled. No further actions can be performed.",R.drawable.ic_baseline_error_24)
                 }
@@ -263,24 +288,10 @@ class LoadingUnloading : AppCompatActivity() {
                     Utils.showDialog(this@LoadingUnloading,"error","This trip has already been completed. No further changes are allowed.",R.drawable.ic_baseline_error_24)
 
                 }
-
                 else if(trip.status.equals("GATE_OUT_IN_TRANSIT")){
                     Utils.showDialog(this@LoadingUnloading,"error","This trip has already passed the gate and is currently in transit.",R.drawable.ic_baseline_error_24)
 
                 }
-
-                else if(trip.status.equals("READY_FOR_DISPATCH")){
-                    Utils.showDialog(this@LoadingUnloading,"error","This trip is already ready for dispatch. No further dispatch action is required.",R.drawable.ic_baseline_error_24)
-
-                }
-
-
-                else if(trip.status.equals("PLANNED")){
-                    startActivity(
-                        Intent(this, TripsDetails::class.java).putExtra("currentstatus","PLANNED").putExtra("tripid", trip.tripNo)
-                    )
-                }
-
                 else if(trip.status.equals("GATE_IN")){
 
                     startActivity(
