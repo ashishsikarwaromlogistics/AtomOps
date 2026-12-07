@@ -21,6 +21,9 @@ import com.example.atomops.models.login.LoginMod
 import com.example.atomops.models.login.LoginResp
 import com.example.atomops.models.manifiests.ManifestProgressResponse
 import com.example.atomops.models.password.ChangePassMod
+import com.example.atomops.models.safetykit.SafetyKitFinishReq
+import com.example.atomops.models.safetykit.SafetyKitFinishResp
+import com.example.atomops.models.safetykit.SafetyKitResp
 import com.example.atomops.models.scandoc.ScanDocMod
 import com.example.atomops.models.scandoc.SubmitManifiest
 import com.example.atomops.models.seal.SealMod
@@ -356,6 +359,21 @@ interface ServiceInterface   {
         @Path("manifestNo") manifestNo: String,
         @Query("branch") branch: String
     ): Response<ManifestProgressResponse>
+
+    @GET("atom-movement/api/v1/trips/{tripNo}/safety-kit")
+    suspend fun getSafetyKit(
+        @Header("Authorization") token: String,
+        @Path("tripNo") tripNo: String,
+        @Query("branch") branch: String
+    ): Response<SafetyKitResp>
+
+    // Safety kit M2: finish with the whole batch of scans
+    @POST("atom-movement/api/v1/trips/{tripNo}/safety-kit/finish")
+    suspend fun finishSafetyKit(
+        @Header("Authorization") token: String,
+        @Path("tripNo") tripNo: String,
+        @Body body: SafetyKitFinishReq
+    ): Response<SafetyKitFinishResp>
 }
 
 

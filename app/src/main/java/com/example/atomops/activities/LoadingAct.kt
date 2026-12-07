@@ -1135,6 +1135,14 @@ class LoadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                             Utils.showDialog(
                                 this@LoadingAct, "Success", bodyMessage(body.message),
                                 R.drawable.green_check, {
+
+                                    /*startActivity(Intent(this@LoadingAct, VehicleSafety::class.java)
+                                        .putExtra("tripid",tripId)
+                                        .putExtra("source",tripId)
+                                        .putExtra("destination",tripId)
+                                        .putExtra("vehicleNo",intent.getStringExtra("vehicleNo").toString())
+
+                                    )*/
                                     startActivity(Intent(this@LoadingAct, LoadingUnloading::class.java)
                                         .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                                     )

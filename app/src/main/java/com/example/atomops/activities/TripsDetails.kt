@@ -95,6 +95,7 @@ class TripsDetails : AppCompatActivity() {
                         .putExtra("code",code)
                         .putExtra("currentstatus",currentstatus).
                         putExtra("tripid",intent.getStringExtra("tripid"))
+                        . putExtra("vehicleNo",binding.tvVehicleNo.text.toString())
                         .putExtra("SEAL",intent.getStringExtra("SEAL")))
             }
 
