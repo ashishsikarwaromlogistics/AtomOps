@@ -22,7 +22,7 @@ data class Item(
     val total_cn_count: Int,
     val total_prq_count: Int,
     val total_stops: Int,
-    val total_weight: Int,
+    val total_weight: Double,
     val trip_date: String,
     val trip_mode: String,
     val trip_no: String,

@@ -768,6 +768,7 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         }
     }
+
     /*private fun saveData1(){
         lifecycleScope.launch {
             val shortbox=mutableListOf<ShortBoxe>()// MutableList<ShortBoxe>()
@@ -1219,7 +1220,6 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                                     R.drawable.ic_baseline_error_24
                                 )
                             }
-
                             // Unloading already closed (manifest COMPLETED)
                             progress.closed == true -> {
                                 Log.d("ashishsikarwar",tripdestination)
@@ -1245,12 +1245,11 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                                     )
                                 }
                             }
-
                             // Vehicle arrived, unloading not started yet
                             data.status == "ARRIVED" ||  data.status == "UNLOADING" -> when{
                                //  val needPhoto = p.photo100Required && p.photo100 == null
 
-                                progress.boxesPending>0->  Generateevenidbulk()//yaha fas gyap 1>0
+                                progress.boxesPending>0->  Generateevenidbulk() //yaha fas gyap 1>0
 
                                 needPhoto-> LaodingImage()
 
@@ -1267,9 +1266,6 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
 
 
                             }
-
-
-
                             // Any other status (still loading / in transit): not at this branch yet
                             else -> Utils.showDialog(
                                 this@UnloadingAct,
@@ -1277,6 +1273,7 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                                 "This manifest has not arrived yet (status: ${data.status}). Please select another manifest",
                                 R.drawable.ic_baseline_error_24
                             )
+
                         }
                         /* if(body.data.progress.closed==true){
                              if(tripdestination.equals(AtomOpsApp.getPreferences(Constants.BCODE,""))){
@@ -1305,7 +1302,8 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                          else{
                              LaodingImage()
                          }*/
-                    } else {
+                    }
+                    else {
                         showError(bodyMessage(body?.message))
                     }
                 } else {

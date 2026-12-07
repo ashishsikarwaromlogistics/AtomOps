@@ -633,7 +633,7 @@ class LocalLoading : AppCompatActivity() , LocalLoadDocketAdapter.OnItemClickLis
                     tripNo      = tripId,
                     companyCode = AtomOpsApp.getPreferences(Constants.COMP_CODE, ""),
                     request = BulkLoadingRequest(
-                        closeIfComplete = allAccounted,
+                        closeIfComplete = false,
                         actor           = AtomOpsApp.getPreferences(Constants.EMP_ID, ""),
                         items           = items,
                         exceptions      = exceptions

@@ -1132,9 +1132,6 @@ class LoadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                         val body = resp.body()
                         if (body?.status == "SUCCESS") {
                             dialog.dismiss()
-
-
-
                             Utils.showDialog(
                                 this@LoadingAct, "Success", bodyMessage(body.message),
                                 R.drawable.green_check, {
