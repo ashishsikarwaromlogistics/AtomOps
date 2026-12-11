@@ -23,6 +23,7 @@ import com.example.atomops.networking.ApiClient
 import com.example.atomops.networking.ServiceInterface
 import com.example.atomops.utils.Utils
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 class DocumentScan : AppCompatActivity() {
 
@@ -171,7 +172,8 @@ class DocumentScan : AppCompatActivity() {
                 if(currentstatus.equals("PLANNED"))
                     callSubmitApi()
                 else Utils.showDialog(this,"Message","Saved",R.drawable.green_check,{
-                    finish()
+                   gotoLoadingScan()
+                    //finish()
                 })
             },{})
             //  callSubmitApi()
@@ -193,7 +195,8 @@ class DocumentScan : AppCompatActivity() {
                     DismissDialog()
                     Utils.showDialog(this@DocumentScan,"Success",resp.body()!!.message.toString(),R.drawable.green_check,{
                         finish()
-                        startActivity(Intent(this@DocumentScan, LoadingUnloading::class.java))
+                        gotoLoadingScan()
+                       // startActivity(Intent(this@DocumentScan, LoadingUnloading::class.java))
                     })
                 } else {
                     DismissDialog()
@@ -206,7 +209,7 @@ class DocumentScan : AppCompatActivity() {
         }
     }
 
-    private fun callAPiforScan(docketNo: String) {
+   /* private fun callAPiforScan(docketNo: String) {
         val mod = ScanDocMod(AtomOpsApp.getPreferences(Constants.BCODE,""),empid, compcode.toInt(), docketNo)
         lifecycleScope.launch {
             try {
@@ -223,6 +226,39 @@ class DocumentScan : AppCompatActivity() {
                 revertScan(docketNo)
                 Utils.gettrycatcherror(this@DocumentScan, e)
             }
+        }
+    }*/
+   private fun callAPiforScan(docketNo: String) {
+       val mod = ScanDocMod(AtomOpsApp.getPreferences(Constants.BCODE,""),empid, compcode.toInt(), docketNo)
+       lifecycleScope.launch {
+           try {
+               val response = api.scandocument(
+                   "Bearer " + AtomOpsApp.getPreferences(Constants.JWTTOKEN, ""), tripid, mod
+               )
+               if (!response.isSuccessful) {
+                   revertScan(docketNo)   // server rejected it, so undo locally
+                   Utils.showDialog(
+                       this@DocumentScan, "Error",
+                       errorDetail(response.errorBody()?.string(), response.code()),
+                       R.drawable.ic_baseline_error_24
+                   )
+               }
+           } catch (e: Exception) {
+               revertScan(docketNo)
+               Utils.gettrycatcherror(this@DocumentScan, e)
+           }
+       }
+   }
+    /** Reads "detail" from {"errorCode": "...", "detail": "..."}; falls back to message / title. */
+    private fun errorDetail(raw: String?, httpCode: Int): String {
+        return try {
+            val json = JSONObject(raw.orEmpty())
+            json.optString("detail", "")
+                .ifBlank { json.optString("message", "") }
+                .ifBlank { json.optString("title", "") }
+                .ifBlank { "Something went wrong ($httpCode)" }
+        } catch (e: Exception) {
+            "Something went wrong ($httpCode)"
         }
     }
 
@@ -266,5 +302,14 @@ class DocumentScan : AppCompatActivity() {
         binding.tvCount.text = String.format("%02d/%02d", done, total)
         binding.tvPercent.text = "$percent%"
         binding.progressBar.progress = percent
+    }
+
+    private fun gotoLoadingScan(){
+             startActivity(Intent(this, LoadingAct::class.java)
+            .putExtra("code",intent.getStringExtra("code"))
+            .putExtra("currentstatus","CREATED")
+            .putExtra("tripid",intent.getStringExtra("tripid"))
+            .putExtra("vehicleNo",intent.getStringExtra("vehicleNo"))
+            .putExtra("SEAL",intent.getStringExtra("SEAL")))
     }
 }

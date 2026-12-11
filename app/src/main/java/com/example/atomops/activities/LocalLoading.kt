@@ -492,7 +492,7 @@ class LocalLoading : AppCompatActivity() , LocalLoadDocketAdapter.OnItemClickLis
                                 eventType = "OUT_SCAN",
                                 expectedDocketNo = i.docket.toString(),
                                 locationCode = "",
-                                scanStage = "LOAD",
+                                scanStage = "DELIVERY",
                                 scannedAt =i.scanAt.toString(),
                                 scannedBy = AtomOpsApp.getPreferences(Constants.EMP_ID, ""),
 

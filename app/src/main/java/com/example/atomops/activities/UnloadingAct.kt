@@ -890,6 +890,7 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
     fun closeSeal(sealNumber: String, photoUri: String) {
         lifecycleScope.launch {
             try {
+                ShowDailog()
                 val mod= SealMod(AtomOpsApp.getPreferences(Constants.EMP_ID,""),
                     AtomOpsApp.getPreferences(Constants.BCODE,""),
                     photoUri,
@@ -898,9 +899,11 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                 val resp= ApiClient.getRetrofitclient().create(ServiceInterface::class.java).loadingseal(
                     "Bearer "+AtomOpsApp.getPreferences(Constants.JWTTOKEN,""),tripId,mod)
                 if (resp.isSuccessful) {
+                    DismissDialog()
                     Utils.showDialog(this@UnloadingAct,"Success",resp.body()?.message.toString(),R.drawable.green_check)
                     deleteDatafronted()
                 }else{
+                    DismissDialog()
                     try{
                         Utils.showDialog(this@UnloadingAct, "error", resp.errorMessage(), R.drawable.ic_baseline_error_24)
                     }catch (e:Exception){
@@ -908,6 +911,7 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                     }
                 }
             }catch (e: Exception){
+                DismissDialog()
                 Utils.gettrycatcherror(this@UnloadingAct,e)
             }}
     }
@@ -1000,13 +1004,14 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
         val mod= CompleteUnloadmod(AtomOpsApp.getPreferences(Constants.EMP_ID,""),AtomOpsApp.getPreferences(Constants.BCODE,""))
         lifecycleScope.launch {
             try {
-                DismissDialog()
+
                 val response=  ApiClient.getRetrofitclient().create(ServiceInterface::class.java).CompleteUnload(
                     token = "Bearer "+ AtomOpsApp.getPreferences(Constants.JWTTOKEN,""),
                     tripNo = tripId,
                     body = mod
                 )
                 if (response.isSuccessful) {
+                    DismissDialog()
                     Utils.showDialog(
                         this@UnloadingAct,
                         "Success",
@@ -1018,6 +1023,7 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                     )
                 }
                 else {
+                    DismissDialog()
                     try{
                         Utils.showDialog(this@UnloadingAct, "error", response.errorMessage(), R.drawable.ic_baseline_error_24)
                     }catch (e:Exception){

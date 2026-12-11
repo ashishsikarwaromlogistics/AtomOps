@@ -1279,7 +1279,8 @@ class LoadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                                 progress.canClose == true -> LoadingClose()
 
                                 // Boxes still to scan or mark short
-                                progress.boxesPending > 0 -> saveData()
+                               // progress.boxesPending > 0 -> saveData()
+                                progress.boxesPending > 0 -> Generateevenidbulk()
 
                                 // All boxes done, 100% photo still needed
                                 progress.closeBlockers?.contains("LOADING_PHOTO_REQUIRED")== true -> LaodingImage()

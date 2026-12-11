@@ -26,6 +26,7 @@ import com.example.atomops.R
 import com.example.atomops.database.daos.AcessBranchesDao
 import com.example.atomops.database.daos.BarcodeDao
 import com.example.atomops.database.daos.LocalLoadbarcodeDao
+import com.example.atomops.database.daos.OffLoadBoxDao
 import com.example.atomops.database.daos.TripDetailsDao
 import com.example.atomops.databinding.ActivityMyProfileBinding
 import com.example.atomops.dialogs.DeviceSessionsBottomSheet
@@ -54,6 +55,7 @@ lateinit var binding: ActivityMyProfileBinding
     lateinit var trip_dao: TripDetailsDao
     lateinit var barcode_dao: BarcodeDao
     lateinit var local_load_dao: LocalLoadbarcodeDao
+    lateinit var off_load_dao: OffLoadBoxDao
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -67,6 +69,7 @@ lateinit var binding: ActivityMyProfileBinding
         trip_dao = (application as AtomOpsApp).database.tripDetailDao()
         barcode_dao = (application as AtomOpsApp).database.getBarcodeDao()
         local_load_dao = (application as AtomOpsApp).database.getLocalLoadbarcode()
+        off_load_dao = (application as AtomOpsApp).database.offLoadBoxDao()
         loadBranches()
         binding.llcache.setOnClickListener {
             deleteCacheDir()
@@ -227,6 +230,7 @@ lateinit var binding: ActivityMyProfileBinding
                 trip_dao.deleteAll()
                 barcode_dao.deleteAll()
                 local_load_dao.deleteAll()
+                off_load_dao.deleteAll()
                 Toast.makeText(this@MyProfile, "All data deleted successfully", Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
                 Toast.makeText(this@MyProfile, "Failed to delete data: ${e.message}", Toast.LENGTH_LONG).show()

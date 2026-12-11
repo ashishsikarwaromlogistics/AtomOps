@@ -1,15 +1,25 @@
 package com.example.atomops.activities
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
 import android.util.Log
 import android.view.View
+import android.widget.Button
+import android.widget.CheckBox
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.PopupMenu
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.databinding.DataBindingUtil
@@ -21,16 +31,29 @@ import com.example.atomops.AtomOpsApp
 import com.example.atomops.Constants
 import com.example.atomops.CustomProgress2
 import com.example.atomops.R
+import com.example.atomops.UtilsK
 import com.example.atomops.adapters.TripAdapter
+import com.example.atomops.database.daos.BarcodeDao
 import com.example.atomops.databinding.ActivityLoadingUnloadingBinding
+import com.example.atomops.dialogs.AddSealBottomSheet
+import com.example.atomops.models.dispatch.Checklist
+import com.example.atomops.models.dispatch.DispatchMod
+import com.example.atomops.models.safetykit.SafetyKit
+import com.example.atomops.models.seal.SealMod
 import com.example.atomops.models.trips.Item
 import com.example.atomops.networking.ApiClient
 import com.example.atomops.networking.ServiceInterface
 import com.example.atomops.utils.Utils
 import com.google.android.material.tabs.TabLayout
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.asRequestBody
+import java.io.File
 import kotlin.jvm.java
 
 class LoadingUnloading : AppCompatActivity() {
@@ -76,6 +99,7 @@ class LoadingUnloading : AppCompatActivity() {
 
     )
 
+    private lateinit var barcode_dao: BarcodeDao
     // Created once, reused everywhere
     private val api: ServiceInterface by lazy {
         ApiClient.getRetrofitclient().create(ServiceInterface::class.java)
@@ -90,6 +114,7 @@ class LoadingUnloading : AppCompatActivity() {
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
             insets
         }
+        barcode_dao = (application as AtomOpsApp).database.getBarcodeDao()
         setupToolbar()
         setupTabs()
         setupList()
@@ -189,14 +214,29 @@ class LoadingUnloading : AppCompatActivity() {
             //PLANNED,CREATED,READY_FOR_DISPATCH,GATE_OUT_IN_TRANSIT,GATE_IN,COMPLETED,CANCELLED
             onItemClick = { trip ->
 
-                if(trip.status.equals("PLANNED")){
+                  if( trip.workHere.scanMode.equals("SAFETY_KIT")){
+                startActivity(Intent(this, SafetyKit::class.java).putExtra("tripid", trip.tripNo))
+                }
+                  else if( trip.workHere.scanMode.equals("MARK_READY")){
+                      showReadyForDispatchDialog(trip.tripNo)
+
+                  }
+                else if(trip.status.equals("PLANNED")){
                     startActivity(
-                        Intent(this, DocumentScan::class.java).putExtra("currentstatus","PLANNED").putExtra("tripid", trip.tripNo)
+                        Intent(this, TripsDetails::class.java)
+                            .putExtra("currentstatus",trip.status)
+                             .putExtra("tripid", trip.tripNo)
+                            .putExtra("SEAL", "NO")
                     )
+                   /* startActivity(
+                        Intent(this, DocumentScan::class.java).putExtra("currentstatus","CREATED").putExtra("tripid", trip.tripNo)
+                    )*/
+                }
+                else if(trip.workHere.scanMode.equals("OFFLOAD")){
+                    startActivity(Intent(this, OffLoadAct::class.java).putExtra("currentstatus","OFFLOAD").putExtra("tripid", trip.tripNo))
                 }
                 else if(trip.status.equals("READY_FOR_DISPATCH")){
                     Utils.showDialog(this@LoadingUnloading,"error","This trip is already ready for dispatch. No further dispatch action is required.",R.drawable.ic_baseline_error_24)
-
                 }
                 else if( trip.workHere.scanMode.equals("NONE")){
                     if(trip.status.equals("CREATED")){
@@ -210,8 +250,11 @@ class LoadingUnloading : AppCompatActivity() {
                     }
                    else  Utils.showDialog(this@LoadingUnloading,"error","Work already completed in this Trip",R.drawable.ic_baseline_error_24)
                 }
+
                 else if( trip.workHere.scanMode.equals("SEAL")){
-                    if(trip.workHere.loadManifests.isNotEmpty() && trip.workHere.unloadManifests.isNotEmpty()){
+                      addseal(trip.tripNo)//if this is not work you can use this
+                          //you can also deete data after seal
+                  /*  if(trip.workHere.loadManifests.isNotEmpty() && trip.workHere.unloadManifests.isNotEmpty()){
                         if(trip.myRoles.contains("LOADER"))
                         {
                             startActivity(
@@ -247,8 +290,9 @@ class LoadingUnloading : AppCompatActivity() {
                             ) else
                             Utils.showDialog(this@LoadingUnloading,"error","You are not authorized to perform unloading for this trip",R.drawable.ic_baseline_error_24)
 
-                    }
+                    }*/
                 }
+
                 else if( trip.workHere.scanMode.equals("LOAD")){
                     if(trip.myRoles.contains("LOADER"))
                     {
@@ -579,5 +623,251 @@ class LoadingUnloading : AppCompatActivity() {
 
     private fun showError(msg: String) {
         Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+    }
+    private fun showReadyForDispatchDialog(tripId:String) {
+        val view = layoutInflater.inflate(R.layout.dialog_ready_dispatch, null)
+
+        val vehicletype = view.findViewById<CheckBox>(R.id.vehicletype)
+        val cbtarpaulin = view.findViewById<CheckBox>(R.id.cbtarpaulin)
+        val cbLashingBelt = view.findViewById<CheckBox>(R.id.cbLashingBelt)
+        val cbgps = view.findViewById<CheckBox>(R.id.cbgps)
+        val digitallock = view.findViewById<CheckBox>(R.id.digitallock)
+        val btnCancel = view.findViewById<Button>(R.id.btnCancel)
+        val btnConfirm = view.findViewById<Button>(R.id.btnConfirm)
+
+        val dialog = AlertDialog.Builder(this)
+            .setView(view)
+            .setCancelable(false)
+            .create()
+
+        btnCancel.setOnClickListener { dialog.dismiss()
+            finish()
+        }
+
+        btnConfirm.setOnClickListener {
+            val checklist = Checklist(
+                digitallock.isChecked,
+                cbgps.isChecked,
+                cbLashingBelt.isChecked,
+                cbtarpaulin.isChecked,
+                vehicletype.isChecked
+            )
+            val mod = DispatchMod(
+                AtomOpsApp.getPreferences(Constants.EMP_ID, ""),
+                checklist,
+                "GENERAL",
+                AtomOpsApp.getPreferences(Constants.COMP_CODE, "").toInt()
+            )
+
+
+            lifecycleScope.launch {
+                try {
+                    ShowDailog()
+                    val resp = ApiClient.getRetrofitclient()
+                        .create(ServiceInterface::class.java)
+                        .readyfordispatch(
+                            "Bearer " + AtomOpsApp.getPreferences(Constants.JWTTOKEN, ""),
+                            tripId,
+                            mod
+                        )
+
+                    DismissDialog()
+
+                    if (resp.isSuccessful) {
+                        val body = resp.body()
+                        if (body?.status == "SUCCESS") {
+                            dialog.dismiss()
+                            Utils.showDialog(
+                                this@LoadingUnloading, "Success", bodyMessage(body.message),
+                                R.drawable.green_check, {
+
+                                    /*startActivity(Intent(this@LoadingAct, VehicleSafety::class.java)
+                                        .putExtra("tripid",tripId)
+                                        .putExtra("source",tripId)
+                                        .putExtra("destination",tripId)
+                                        .putExtra("vehicleNo",intent.getStringExtra("vehicleNo").toString())
+
+                                    )*/
+                                   onResume()
+                                }
+                            )
+                        } else {
+                            showError(bodyMessage(body?.message))
+                        }
+                    } else {
+                        showError(resp.errorMessage())
+                    }
+                } catch (e: Exception) {
+                    DismissDialog()
+                    Utils.gettrycatcherror(this@LoadingUnloading, e)
+                }
+            }
+        }
+
+        dialog.show()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.white)
+    }
+    private fun bodyMessage(msg: Any?): String =
+        msg?.toString()?.takeIf { it.isNotBlank() && it != "null" } ?: GENERIC_ERROR
+
+    fun addseal(tripid: String) {
+        AddSealBottomSheet { sealNumber ->
+            captureAndUpload { path, success ->
+                if (success && path != null) {
+                    if (Utils.haveInternet(this@LoadingUnloading)) closeSeal(tripid,sealNumber, path)
+                    Log.d("Upload", "Done, document id: $path")
+                } else {
+                    Log.d("Upload", "Failed or cancelled")
+                }
+            }
+        }.show(supportFragmentManager, AddSealBottomSheet.TAG)
+    }
+    fun captureAndUpload(onComplete: (path: String?, success: Boolean) -> Unit) {
+        onUploadComplete = onComplete
+        val granted = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.CAMERA
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (granted) openCamera()
+        else permissionLauncher.launch(Manifest.permission.CAMERA)
+    }
+    private var photoFile: File? = null
+    private val cameraLauncher =
+        registerForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+            val file = photoFile
+            if (success && file != null && file.exists()) {
+                uploadImage(file)
+            } else {
+                Toast.makeText(this, "Capture cancelled", Toast.LENGTH_SHORT).show()
+                onUploadComplete?.invoke(null, false)
+                onUploadComplete = null
+            }
+        }
+
+    private val permissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) {
+                openCamera()
+            } else {
+                if (!shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)) {
+                    showSettingsDialog()
+                } else {
+                    Toast.makeText(this, "Camera permission is required", Toast.LENGTH_LONG).show()
+                }
+                onUploadComplete?.invoke(null, false)
+                onUploadComplete = null
+            }
+        }
+    private var onUploadComplete: ((path: String?, success: Boolean) -> Unit)? = null
+    private fun openCamera() {
+        val dir = File(cacheDir, "images").apply { mkdirs() }
+        val file = File(dir, "IMG_${System.currentTimeMillis()}.jpg")
+        photoFile = file
+
+        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+        cameraLauncher.launch(uri)
+    }
+    private fun setLoading(isLoading: Boolean) {
+        if (isLoading) ShowDailog() else DismissDialog()
+    }
+    private fun uploadImage(file: File) {
+        lifecycleScope.launch {
+            setLoading(true)
+            try {
+                // heavy work off the main thread
+                val compressed = withContext(Dispatchers.IO) { UtilsK.compressImage(file) }
+
+                val body = compressed.asRequestBody("image/jpeg".toMediaTypeOrNull())
+                val part = MultipartBody.Part.createFormData("file", compressed.name, body)
+
+                val response = ApiClient.getRetrofitclient()
+                    .create(ServiceInterface::class.java)
+                    .uploadDocument(
+                        auth = "Bearer " + AtomOpsApp.getPreferences(Constants.JWTTOKEN, ""),
+                        templateCode = "PHOTOGRAPH",
+                        isLinked = true,
+                        documentName = "MyDoc",
+                        file = part
+                    )
+
+                setLoading(false)
+
+                if (response.isSuccessful) {
+                    val id = response.body()?.data?.id
+                    if (!id.isNullOrBlank()) {
+                        Toast.makeText(this@LoadingUnloading, "Uploaded successfully", Toast.LENGTH_SHORT).show()
+                        onUploadComplete?.invoke(id, true)
+                        onUploadComplete = null
+                    } else {
+                        // uploaded but no document id came back
+                        showError(GENERIC_ERROR)
+                    }
+                } else {
+                    showError(response.errorMessage())
+                }
+            } catch (e: Exception) {
+                setLoading(false)
+                Utils.gettrycatcherror(this@LoadingUnloading, e)
+            } finally {
+                setLoading(false)
+                // runs the callback with failure only if the success path did not already consume it
+                onUploadComplete?.invoke(null, false)
+                onUploadComplete = null
+            }
+        }
+    }
+    private fun showSettingsDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("Camera permission needed")
+            .setMessage("Please enable camera permission from app settings.")
+            .setPositiveButton("Open Settings") { _, _ ->
+                startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                        data = Uri.fromParts("package", packageName, null)
+                    }
+                )
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+    fun closeSeal(tripid: String,sealNumber: String, photoUri: String) {
+        ShowDailog()
+        lifecycleScope.launch {
+            try {
+                val mod = SealMod(
+                    AtomOpsApp.getPreferences(Constants.EMP_ID, ""),
+                    AtomOpsApp.getPreferences(Constants.BCODE, ""),
+                    photoUri,
+                    sealNumber,
+                    "PHYSICAL"
+                )
+                val resp = ApiClient.getRetrofitclient()
+                    .create(ServiceInterface::class.java)
+                    .loadingseal("Bearer " + AtomOpsApp.getPreferences(Constants.JWTTOKEN, ""), tripid, mod)
+
+                DismissDialog()
+
+                if (resp.isSuccessful) {
+                    Utils.showDialog(
+                        this@LoadingUnloading, "Success",
+                        bodyMessage(resp.body()?.message) + "\nReady for Dispatch?",
+                        R.drawable.green_check
+                    )
+                    deleteData(tripid)
+
+                } else {
+                    showError(resp.errorMessage())
+                }
+            } catch (e: Exception) {
+                DismissDialog()
+                Utils.gettrycatcherror(this@LoadingUnloading, e)
+            }
+        }
+    }
+
+    private fun deleteData(tripid: String) {
+        lifecycleScope.launch {
+            barcode_dao.deleteByTrip(tripid)
+        }
     }
 }

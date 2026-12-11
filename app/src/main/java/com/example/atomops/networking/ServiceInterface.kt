@@ -20,6 +20,9 @@ import com.example.atomops.models.localtripunload.LocalTripUnloadResp
 import com.example.atomops.models.login.LoginMod
 import com.example.atomops.models.login.LoginResp
 import com.example.atomops.models.manifiests.ManifestProgressResponse
+import com.example.atomops.models.offload.OffloadBulkReq
+import com.example.atomops.models.offload.OffloadBulkResp
+import com.example.atomops.models.offload.OffloadResp
 import com.example.atomops.models.password.ChangePassMod
 import com.example.atomops.models.safetykit.SafetyKitFinishReq
 import com.example.atomops.models.safetykit.SafetyKitFinishResp
@@ -374,6 +377,21 @@ interface ServiceInterface   {
         @Path("tripNo") tripNo: String,
         @Body body: SafetyKitFinishReq
     ): Response<SafetyKitFinishResp>
+    // Offload O1: the removed CNs to take off (call every time the screen opens)
+    @GET("atom-movement/api/v1/trips/{tripNo}/offload")
+    suspend fun getOffload(
+        @Header("Authorization") token: String,
+        @Path("tripNo") tripNo: String,
+        @Query("branch") branch: String
+    ): Response<OffloadResp>
+
+    // Offload O2: take boxes off (no close call; the last box completes it)
+    @POST("atom-movement/api/v1/trips/{tripNo}/offload/boxes/bulk")
+    suspend fun offloadBoxesBulk(
+        @Header("Authorization") token: String,
+        @Path("tripNo") tripNo: String,
+        @Body body: OffloadBulkReq
+    ): Response<OffloadBulkResp>
 }
 
 

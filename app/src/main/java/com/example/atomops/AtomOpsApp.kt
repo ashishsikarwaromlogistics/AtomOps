@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.room.Room
 import com.example.atomops.database.AppDatabase
+import com.example.atomops.networking.ApiClient
 import dagger.hilt.android.HiltAndroidApp
 
 @HiltAndroidApp
@@ -13,6 +14,7 @@ class AtomOpsApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        ApiClient.appContext = applicationContext
         omOperation= this
         context=this
         sharedPreferences =

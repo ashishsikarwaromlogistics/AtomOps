@@ -27,6 +27,7 @@ import com.example.atomops.networking.ApiClient
 import com.example.atomops.networking.ServiceInterface
 import com.example.atomops.utils.Utils
 import kotlinx.coroutines.launch
+import kotlin.jvm.java
 
 class TripsDetails : AppCompatActivity() {
     lateinit var binding: ActivityTripsDetailsBinding
@@ -84,19 +85,26 @@ class TripsDetails : AppCompatActivity() {
                 startActivity(Intent(this, UnloadingAct::class.java).putExtra("currentstatus",currentstatus).putExtra("tripid",intent.getStringExtra("tripid")).putExtra("tripdestination",tripdestination).putExtra("SEAL",intent.getStringExtra("SEAL")))
 
             } else if(currentstatus.equals("PLANNED")){
-                startActivity(Intent(this, DocumentScan::class.java).putExtra("currentstatus",currentstatus).putExtra("tripid",intent.getStringExtra("tripid")))
+                startActivity(Intent(this, DocumentScan::class.java).putExtra("currentstatus",currentstatus).putExtra("tripid",intent.getStringExtra("tripid")).putExtra("SEAL",intent.getStringExtra("SEAL")))
             }
             else{
                 if(manifiselistcount==0){
                     Utils.showDialog(this, "error", "No Manifest Found for this Trip", R.drawable.ic_baseline_error_24)
                 }
                 else
-                    startActivity(Intent(this,LoadingAct::class.java)
+                    startActivity(Intent(this,DocumentScan::class.java)
                         .putExtra("code",code)
                         .putExtra("currentstatus",currentstatus).
                         putExtra("tripid",intent.getStringExtra("tripid"))
                         . putExtra("vehicleNo",binding.tvVehicleNo.text.toString())
                         .putExtra("SEAL",intent.getStringExtra("SEAL")))
+
+                   /* startActivity(Intent(this,LoadingAct::class.java)
+                        .putExtra("code",code)
+                        .putExtra("currentstatus",currentstatus).
+                        putExtra("tripid",intent.getStringExtra("tripid"))
+                        . putExtra("vehicleNo",binding.tvVehicleNo.text.toString())
+                        .putExtra("SEAL",intent.getStringExtra("SEAL")))*/
             }
 
         }
