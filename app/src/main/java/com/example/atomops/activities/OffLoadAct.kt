@@ -72,7 +72,7 @@ class OffLoadAct : AppCompatActivity(), TextToSpeech.OnInitListener {
     private val appprogress: AppProgressDialog by lazy { AppProgressDialog(this) }
     private fun ShowDailog() { if (!isFinishing && !appprogress.isShowing) appprogress.show() }
     private fun DismissDialog() { if (appprogress.isShowing) appprogress.dismiss() }
-
+    var currentManifest=""
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -308,7 +308,8 @@ class OffLoadAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                                 locationCode = "",
                                 scanStage = scanStage,                 // from O1 "scan"
                                 scannedAt = i.scannedAt.ifBlank { Utils.getCurrentTimestamp() },
-                                scannedBy = AtomOpsApp.getPreferences(Constants.EMP_ID, "")
+                                scannedBy = AtomOpsApp.getPreferences(Constants.EMP_ID, ""),
+                                        workRef = currentManifest
                             )
                         )
                     }
@@ -448,6 +449,7 @@ class OffLoadAct : AppCompatActivity(), TextToSpeech.OnInitListener {
         // O1 order when known, otherwise the table's order (offline)
         val order = if (docketInfo.isNotEmpty()) docketInfo.keys.toList() else byDocket.keys.toList()
         val rows = order.map { docketNo ->
+            currentManifest=byDocket[docketNo]?.firstOrNull()?.manifestNo.orEmpty()
             val info = docketInfo[docketNo]
             val list = byDocket[docketNo].orEmpty().map { b ->
                 val state = when {

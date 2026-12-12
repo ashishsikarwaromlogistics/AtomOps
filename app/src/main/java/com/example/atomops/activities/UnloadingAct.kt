@@ -246,6 +246,7 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                                 scanStage = "UNLOAD",
                                 scannedAt = Utils.getCurrentTimestamp(),
                                 scannedBy = AtomOpsApp.getPreferences(Constants.EMP_ID, ""),
+                                workRef = currentManifest
                             )
                         )
                 }

@@ -392,6 +392,15 @@ interface ServiceInterface   {
         @Path("tripNo") tripNo: String,
         @Body body: OffloadBulkReq
     ): Response<OffloadBulkResp>
+
+    // Damage photo: multipart file + metadata JSON -> data.id (damagePhotoDocumentId)
+    @Multipart
+    @POST("document/upload")
+    suspend fun uploadDamagePhoto(
+        @Header("Authorization") auth: String,
+        @Part file: MultipartBody.Part,                  // form field "file"
+        @Part("metadata") metadata: okhttp3.RequestBody  // {"documentName","documentType","entityType"}
+    ): Response<UploadImageResp>
 }
 
 

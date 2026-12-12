@@ -21,7 +21,8 @@ data class BulkException(
     @SerializedName("boxId") val boxId: String,
     @SerializedName("exceptionType") val exceptionType: String,   // DAMAGED_BOX / BOX_MISSING
     @SerializedName("reason") val reason: String,
-    @SerializedName("publicScanId") val publicScanId: String?      // null for BOX_MISSING
+    @SerializedName("publicScanId") val publicScanId: String? ,     // null for BOX_MISSING
+    @SerializedName("damagePhotoDocumentId") val damagePhotoDocumentId: String?      // null for BOX_MISSING
 )
 
 data class BulkLoadingResponse(

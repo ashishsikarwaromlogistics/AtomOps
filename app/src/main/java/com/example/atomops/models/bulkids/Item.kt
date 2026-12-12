@@ -11,5 +11,6 @@ data class Item(
     val locationCode: String,
     val scanStage: String,
     val scannedAt: String,
-    val scannedBy: String
+    val scannedBy: String,
+    val workRef: String?
 )

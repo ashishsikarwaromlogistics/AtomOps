@@ -32,7 +32,15 @@ import com.example.atomops.models.localloadbox.LoadBoxItem
 import com.example.atomops.networking.ApiClient
 import com.example.atomops.networking.ServiceInterface
 import com.example.atomops.utils.Utils
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.asRequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+import com.example.atomops.UtilsK
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -67,7 +75,8 @@ class LocalLoadBoxDetails : AppCompatActivity() {
     // Temp state for the currently-marked-damage box
     private var pendingDamageBoxCode: String? = null
     private var pendingDamageRemarks: String = ""
-    private var pendingDamagePath: String? = null
+    private var pendingDamagePath: String? = null     // photo_id from /document/upload (saved in damageUrl)
+    private var isUploadingPhoto = false
 
     // Image capture
     private var photoUri: Uri? = null
@@ -250,7 +259,11 @@ class LocalLoadBoxDetails : AppCompatActivity() {
                         Toast.makeText(this, "Select a damage reason", Toast.LENGTH_SHORT).show()
                         return@setOnClickListener
                     }
-                    val imagePath = pendingDamagePath
+                    if (isUploadingPhoto) {
+                        Toast.makeText(this, "Photo is uploading, please wait", Toast.LENGTH_SHORT).show()
+                        return@setOnClickListener
+                    }
+                    val imagePath = pendingDamagePath          // photo_id, not a file path
                     if (imagePath.isNullOrBlank()) {
                         Toast.makeText(this, "Please capture an image", Toast.LENGTH_SHORT).show()
                         return@setOnClickListener
@@ -304,13 +317,85 @@ class LocalLoadBoxDetails : AppCompatActivity() {
         if (requestCode == REQ_DAMAGE_IMAGE && resultCode == RESULT_OK) {
             val path = cameraImagePath
             if (!path.isNullOrBlank() && File(path).exists()) {
-                pendingDamagePath = path
+                pendingDamagePath = null                     // set only after the upload succeeds
                 try {
                     damageDialogPreview.visibility = View.VISIBLE
                     damageDialogPreview.setImageURI(Uri.fromFile(File(path)))
                 } catch (_: Exception) { }
+                uploadDamagePhoto(File(path), pendingDamageBoxCode.orEmpty())
             }
         }
+    }
+
+    /**
+     * POST /document/upload (multipart: file + metadata).
+     * data.id = photo_id = damagePhotoDocumentId, stored in damageUrl.
+     */
+    private fun uploadDamagePhoto(file: File, boxCode: String) {
+        isUploadingPhoto = true
+        ShowDailog()
+        lifecycleScope.launch {
+            try {
+                // compress off the main thread
+                val compressed = withContext(Dispatchers.IO) { UtilsK.compressImage(file) }
+                val filePart = MultipartBody.Part.createFormData(
+                    "file", compressed.name,
+                    compressed.asRequestBody("image/jpeg".toMediaTypeOrNull())
+                )
+                // documentType must be 7 to 50 characters
+                val metadata = JSONObject()
+                    .put("documentName", "$boxCode damage")
+                    .put("documentType", "DAMAGE_PHOTO")
+                    .put("entityType", "OTHER")
+                    .toString()
+                    .toRequestBody("text/plain".toMediaTypeOrNull())
+
+                val resp = serviceinterface.uploadDamagePhoto(
+                    auth = "Bearer " + AtomOpsApp.getPreferences(Constants.JWTTOKEN, ""),
+                    file = filePart,
+                    metadata = metadata
+                )
+
+                if (resp.isSuccessful) {
+                    val photoId = resp.body()?.data?.id
+                    if (!photoId.isNullOrBlank()) {
+                        pendingDamagePath = photoId
+                        Toast.makeText(this@LocalLoadBoxDetails, "Photo uploaded", Toast.LENGTH_SHORT).show()
+                    } else {
+                        clearPreview()
+                        Utils.showDialog(this@LocalLoadBoxDetails, "error",
+                            "Photo uploaded but no id came back. Please capture again.",
+                            R.drawable.ic_baseline_error_24)
+                    }
+                } else {
+                    clearPreview()
+                    Utils.showDialog(this@LocalLoadBoxDetails, "error",
+                        uploadError(resp.errorBody()?.string(), resp.code()),
+                        R.drawable.ic_baseline_error_24)
+                }
+            } catch (e: Exception) {
+                clearPreview()
+                Utils.gettrycatcherror(this@LocalLoadBoxDetails, e)
+            } finally {
+                isUploadingPhoto = false
+                DismissDialog()
+            }
+        }
+    }
+
+    private fun clearPreview() {
+        pendingDamagePath = null
+        try { damageDialogPreview.visibility = View.GONE } catch (_: Exception) { }
+    }
+
+    /** Reads "detail" / "message" from the error body. */
+    private fun uploadError(raw: String?, httpCode: Int): String = try {
+        val json = JSONObject(raw.orEmpty())
+        json.optString("detail", "")
+            .ifBlank { json.optString("message", "") }
+            .ifBlank { "Photo upload failed ($httpCode)" }
+    } catch (e: Exception) {
+        "Photo upload failed ($httpCode)"
     }
 
     // --- Short dialog ---

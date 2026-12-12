@@ -495,7 +495,7 @@ class LocalLoading : AppCompatActivity() , LocalLoadDocketAdapter.OnItemClickLis
                                 scanStage = "DELIVERY",
                                 scannedAt =i.scanAt.toString(),
                                 scannedBy = AtomOpsApp.getPreferences(Constants.EMP_ID, ""),
-
+                                 workRef = null
                                 )
                         )
                 }
@@ -598,7 +598,8 @@ class LocalLoading : AppCompatActivity() , LocalLoadDocketAdapter.OnItemClickLis
                                 boxId         = boxId,
                                 exceptionType = "DAMAGED_BOX",
                                 reason        = row.damageremarks.ifBlank { "damaged" },
-                                publicScanId  = row.scanId.orEmpty().ifBlank { null }
+                                publicScanId  = row.scanId.orEmpty().ifBlank { null },
+                                        damagePhotoDocumentId=null
                             )
                         )
                     }
@@ -611,7 +612,8 @@ class LocalLoading : AppCompatActivity() , LocalLoadDocketAdapter.OnItemClickLis
                                 boxId         = boxId,
                                 exceptionType = "BOX_MISSING",
                                 reason        = row.shortremarks.ifBlank { "not at the dock" },
-                                publicScanId  = null
+                                publicScanId  = null,
+                                damagePhotoDocumentId=null
                             )
                         )
                     }
@@ -701,7 +703,8 @@ class LocalLoading : AppCompatActivity() , LocalLoadDocketAdapter.OnItemClickLis
                                 boxId         = boxId,
                                 exceptionType = "DAMAGED_BOX",
                                 reason        = row.damageremarks.ifBlank { "damaged" },
-                                publicScanId  = row.scanId.orEmpty().ifBlank { null }
+                                publicScanId  = row.scanId.orEmpty().ifBlank { null },
+                                        damagePhotoDocumentId=null
                             )
                         )
                     }
@@ -714,7 +717,8 @@ class LocalLoading : AppCompatActivity() , LocalLoadDocketAdapter.OnItemClickLis
                                 boxId         = boxId,
                                 exceptionType = "BOX_MISSING",
                                 reason        = row.shortremarks.ifBlank { "not at the dock" },
-                                publicScanId  = null
+                                publicScanId  = null,
+                                damagePhotoDocumentId=null
                             )
                         )
                     }

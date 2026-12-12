@@ -202,7 +202,8 @@ class LoadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                                 locationCode = "",
                                 scanStage = "LOAD",
                                 scannedAt = Utils.getCurrentTimestamp(),
-                                scannedBy = AtomOpsApp.getPreferences(Constants.EMP_ID, "")
+                                scannedBy = AtomOpsApp.getPreferences(Constants.EMP_ID, ""),
+                               currentManifest
                             )
                         )
                     }
