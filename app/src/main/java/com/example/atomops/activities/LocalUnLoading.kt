@@ -62,6 +62,8 @@ class LocalUnLoading : AppCompatActivity() , LocalUnLoadDocketAdapter.OnItemClic
     private lateinit var textToSpeech: TextToSpeech
     private var boxes: MutableList<String> = mutableListOf()
     var serial:String=""
+
+
     private var docketBoxes: List<DocketBoxInfo> = emptyList()
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -588,6 +590,7 @@ class LocalUnLoading : AppCompatActivity() , LocalUnLoadDocketAdapter.OnItemClic
 
     private fun submitBulk(result: List<Result> = emptyList()) {
         ShowDailog()
+
         lifecycleScope.launch {
 
 
@@ -635,7 +638,7 @@ class LocalUnLoading : AppCompatActivity() , LocalUnLoadDocketAdapter.OnItemClic
                                 boxId         = boxId,
                                 exceptionType = "DAMAGED_BOX",
                                 reason        = row.damageremarks.ifBlank { "damaged" },
-                                publicScanId  = row.scanId.orEmpty().ifBlank { null },
+                                publicScanId  = row.eventId.orEmpty().ifBlank { null },
                                 damagePhotoDocumentId  = row.damageURL.orEmpty().ifBlank { null },
                             )
                         )

@@ -240,7 +240,8 @@ class LocalLoadBoxDetails : AppCompatActivity() {
 
         // ---- Launch camera ----
         btnCapture.setOnClickListener {
-            startCameraForDamage()
+            openCameraWithPermission()
+            //          startCameraForDamage()
         }
 
         // ---- Show the dialog ----
@@ -522,5 +523,35 @@ class LocalLoadBoxDetails : AppCompatActivity() {
                 applyFilter()
             }
         })
+    }
+    // ---- Camera permission ----
+    private val cameraPermissionLauncher =
+        registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) {
+                startCameraForDamage()
+            } else if (!shouldShowRequestPermissionRationale(android.Manifest.permission.CAMERA)) {
+                // "Don't ask again" was chosen: only Settings can turn it on now
+                androidx.appcompat.app.AlertDialog.Builder(this)
+                    .setTitle("Camera permission needed")
+                    .setMessage("Please allow Camera in app settings to take the damage photo.")
+                    .setPositiveButton("Open Settings") { _, _ ->
+                        startActivity(
+                            Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                                .setData(Uri.fromParts("package", packageName, null))
+                        )
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            } else {
+                Toast.makeText(this, "Camera permission is required to take the photo", Toast.LENGTH_LONG).show()
+            }
+        }
+
+    private fun openCameraWithPermission() {
+        val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+            this, android.Manifest.permission.CAMERA
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (granted) startCameraForDamage()
+        else cameraPermissionLauncher.launch(android.Manifest.permission.CAMERA)
     }
 }
