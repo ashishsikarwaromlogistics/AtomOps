@@ -32,13 +32,16 @@ class BoxAdapter(
                 b.tvScannedAt.text = "Scanned at $time"
             } else {
                 b.ivStatus.setImageResource(R.drawable.grey_box)
-                b.ivStatus.imageTintList = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.text_secondary))
+                b.ivStatus.imageTintList = ColorStateList.valueOf(
+                    ContextCompat.getColor(ctx, R.color.text_secondary))
                 b.tvScannedAt.visibility = View.GONE
             }
 
             b.tvAction.text = when {
                 box.damage == BoxStatus.DAMAGE -> "Undo Damage"
                 box.isshort == BoxStatus.SHORT -> "Undo Short"
+                box.isshort == BoxStatus.NOT_FOUND -> "Undo Short"
+                box.isshort == BoxStatus.LEFT_BEHIND -> "Undo Left Behind"
                 box.isScan -> "Mark Damage"
                 else -> "Mark Short"
             }
@@ -55,7 +58,6 @@ class BoxAdapter(
     override fun onBindViewHolder(holder: BoxViewHolder, position: Int) {
         holder.bind(getItem(position))
     }
-
     companion object {
         private val DIFF = object : DiffUtil.ItemCallback<BoxItem>() {
             // box code is unique; "id" is not set when BoxItem is built from BarcodeTable,

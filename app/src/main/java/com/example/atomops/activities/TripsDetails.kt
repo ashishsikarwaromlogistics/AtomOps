@@ -106,6 +106,7 @@ class TripsDetails : AppCompatActivity() {
                         . putExtra("vehicleNo",binding.tvVehicleNo.text.toString())
                         .putExtra("SEAL",intent.getStringExtra("SEAL")))*/
             }
+            finish()
 
         }
     }

@@ -172,7 +172,7 @@
                             android:textSize="12sp" />
 
                         <TextView
-                            android:id="@+id/tvShortCount"
+                                android:id="@+id/tvShortCount"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="0"

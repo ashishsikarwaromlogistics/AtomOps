@@ -35,7 +35,7 @@ import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
 import java.io.File
-
+//this class is not used
 class UnlodingBoxDetails : AppCompatActivity() {
     lateinit var binding: ActivityUnlodingBoxDetailsBinding
     private enum class Filter { ALL, SCANNED, UNSCANNED, SHORT }
@@ -336,7 +336,7 @@ class UnlodingBoxDetails : AppCompatActivity() {
         val index = allBoxes.indexOfFirst { it.box == boxId }
         if (index != -1) {
             lifecycleScope.launch {
-                barcodedao.updateDamageStatus(boxId,newStatus,remark)
+                barcodedao.updateDamageStatus(boxId,newStatus,remark+" $reason")
             }
 
             allBoxes[index] = allBoxes[index].copy(status = newStatus)

@@ -51,6 +51,12 @@ interface ServiceInterface   {
   //production
 
      companion object{
+     /*val lmbaseurl: String by lazy {
+             "https://apiuat2.omone.in/"
+         }*/
+     val lmbaseurl: String by lazy {
+         "https://apidev.omone.in/"
+     }
      val omapi: String by lazy {
             "https://scmomsanchar.omlogistics.co.in/oracle/android_api/"
             //"https://qa.omlogistics.co.in/oracle/android_api/"
@@ -66,23 +72,13 @@ interface ServiceInterface   {
      val omsl: String by lazy {
          "https://scmomsanchar.omlogistics.co.in/"
         }
-         val javaapi: String by lazy {
-             "https://apiload.omone.in/"
-
-         }
-
-         val javaapi2: String by lazy {
+     val javaapi: String by lazy { "https://apiload.omone.in/" }
+     val javaapi2: String by lazy {
              "https://apiload.omone.in/challan-processing-service/"
             // "https://load.omone.in/utility-service/"
-
          }
-         val lmbaseurl: String by lazy {
-             "https://apidev.omone.in/"
-           //      "http://10.10.130.123:30088/"
-            // "https://load.omone.in/utility-service/"
 
-         }
-    }
+     }
 
 
     @POST("user-iam/v1/login")

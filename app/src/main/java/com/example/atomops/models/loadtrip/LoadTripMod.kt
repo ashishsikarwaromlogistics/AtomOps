@@ -5,5 +5,6 @@ data class LoadTripMod(
     val branch: String,
     val companyCode: Int,
     val items: List<Item>,
-    val shortBoxes: List<ShortBoxe>
+    val shortBoxes: List<ShortBoxe>,
+    val confirmedShortBoxes: List<String>? = null
 )

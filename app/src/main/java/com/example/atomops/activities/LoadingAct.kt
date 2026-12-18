@@ -203,14 +203,14 @@ class LoadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                                 scanStage = "LOAD",
                                 scannedAt = Utils.getCurrentTimestamp(),
                                 scannedBy = AtomOpsApp.getPreferences(Constants.EMP_ID, ""),
-                               currentManifest
+                                currentManifest
                             )
                         )
                     }
                 }
 
                 if(items.size==0){
-                  val isemptyevnt=  barcodedao.hasEmptyEventId(tripId)
+                    val isemptyevnt=  barcodedao.hasEmptyEventId(tripId)
                     DismissDialog()
                     if(!isemptyevnt){
                         saveData()
@@ -419,13 +419,13 @@ class LoadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
             }
             if(manifestList.isEmpty()){
 
-              val  mylist = tripDetailsDao.checkByTripandmanifiest(tripId)
+                val  mylist = tripDetailsDao.checkByTripandmanifiest(tripId)
                 if(mylist.isNotEmpty())
-                Utils.showDialog(this@LoadingAct,"Alert","All Manifest are scanned. do you want to close Loading",R.drawable.ic_baseline_error_24,{
-                    if (Utils.haveInternet(this@LoadingAct))
-                        if(code.equals("MARK_READY")) showReadyForDispatchDialog()
-                         else  addseal()  //"GATE_OUT"
-                })
+                    Utils.showDialog(this@LoadingAct,"Alert","All Manifest are scanned. do you want to close Loading",R.drawable.ic_baseline_error_24,{
+                        if (Utils.haveInternet(this@LoadingAct))
+                            if(code.equals("MARK_READY")) showReadyForDispatchDialog()
+                            else  addseal()  //"GATE_OUT"
+                    })
             }
             if (manifestList.isNotEmpty()) {
                 selectTab(0)
@@ -467,7 +467,7 @@ class LoadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
     )
 
 
-    private fun onManifestSelected(manifest: String, position: Int) {
+    private fun     onManifestSelected(manifest: String, position: Int) {
 
         currentManifest = manifest
         findShartandDamage()
@@ -515,8 +515,9 @@ class LoadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                         // d.boxes.get(0).currentBranch
 
                         //if (!b.voided && (b.status.equals("PICKED") || b.status.equals("AT_HUB")) && b.currentBranch.equals(
-                        if (!b.voided && ( b.scanAction.equals("SCAN")) && b.currentBranch.equals(
-                                AtomOpsApp.getPreferences(Constants.BCODE, ""))){
+                        if (!b.voided && (b.status.equals("AT_HUB"))&& ( b.scanAction.equals("SCAN")) && b.currentBranch.equals(
+                                AtomOpsApp.getPreferences(Constants.BCODE, "")))
+                        {
                             Log.d("ashishsikarwar",b.boxCode+"="+ Utils.transform(b.boxCode))
                             barcodedao.insert(
                                 BarcodeTable(
@@ -538,8 +539,9 @@ class LoadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                             )
                             existing.add(b.boxCode)
                         }
-                        else if (!b.voided && ( b.scanAction.equals("ALREADY_SCANNED")) && b.currentBranch.equals(
-                                AtomOpsApp.getPreferences(Constants.BCODE, ""))){
+                        else if (!b.voided && (b.status.equals("AT_HUB"))&& ( b.scanAction.equals("ALREADY_SCANNED")) && b.currentBranch.equals(
+                                AtomOpsApp.getPreferences(Constants.BCODE, "")))
+                        {
                             Log.d("ashishsikarwar",b.boxCode+"="+ Utils.transform(b.boxCode))
 
                             barcodedao.insert(
@@ -624,6 +626,7 @@ class LoadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
             val intent = Intent(this@LoadingAct, BoxDetailsAct::class.java)
             intent.putExtra("docketno", it.docketNo)
             intent.putExtra("tripId", tripId)
+            intent.putExtra("isLoading", "Y")
             startActivity(intent)
         })
         binding.rvDockets.adapter = scanapdater
@@ -644,6 +647,7 @@ class LoadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
             val intent = Intent(this@LoadingAct, BoxDetailsAct::class.java)
             intent.putExtra("docketno", it.docketNo)
             intent.putExtra("tripId", tripId)
+            intent.putExtra("isLoading", "Y")
             startActivity(intent)
         })
         binding.rvDockets.adapter = scanapdater
@@ -657,68 +661,68 @@ class LoadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
     // ------------------------------------------------------------------
     // Save manifest
     // ------------------------------------------------------------------
-  /*  private fun saveData() {
-        ShowDailog()
-        lifecycleScope.launch {
-            try {
-                val shortbox = mutableListOf<ShortBoxe>()
-                for (i in barcodedao.getByManifestshort(manifest = currentManifest)) {
-                    shortbox.add(ShortBoxe(boxCode = i.box, docketNo = i.docketno, remarks = i.shortreason))
-                }
+    /*  private fun saveData() {
+          ShowDailog()
+          lifecycleScope.launch {
+              try {
+                  val shortbox = mutableListOf<ShortBoxe>()
+                  for (i in barcodedao.getByManifestshort(manifest = currentManifest)) {
+                      shortbox.add(ShortBoxe(boxCode = i.box, docketNo = i.docketno, remarks = i.shortreason))
+                  }
 
-                val item = mutableListOf<com.example.atomops.models.loadtrip.Item>()
-                for (i in barcodedao.getByManifestwithoutshort(currentManifest)) {
-                    item.add(
-                        com.example.atomops.models.loadtrip.Item(
-                            boxCode = i.box,
-                            damagePhotoUrl = i.damageurl,
-                            damageRemarks = i.damagereason,
-                            docketNo = i.docketno,
-                            scanEventId = i.eventid
-                        )
-                    )
-                }
+                  val item = mutableListOf<com.example.atomops.models.loadtrip.Item>()
+                  for (i in barcodedao.getByManifestwithoutshort(currentManifest)) {
+                      item.add(
+                          com.example.atomops.models.loadtrip.Item(
+                              boxCode = i.box,
+                              damagePhotoUrl = i.damageurl,
+                              damageRemarks = i.damagereason,
+                              docketNo = i.docketno,
+                              scanEventId = i.eventid
+                          )
+                      )
+                  }
 
-                val mod = LoadTripMod(
-                    actor = AtomOpsApp.getPreferences(Constants.EMP_ID, ""),
-                    branch = AtomOpsApp.getPreferences(Constants.BCODE, ""),
-                    companyCode = AtomOpsApp.getPreferences(Constants.COMP_CODE, "").toInt(),
-                    items = item,
-                    shortBoxes = shortbox
-                )
+                  val mod = LoadTripMod(
+                      actor = AtomOpsApp.getPreferences(Constants.EMP_ID, ""),
+                      branch = AtomOpsApp.getPreferences(Constants.BCODE, ""),
+                      companyCode = AtomOpsApp.getPreferences(Constants.COMP_CODE, "").toInt(),
+                      items = item,
+                      shortBoxes = shortbox
+                  )
 
-                val resp = ApiClient.getRetrofitclient()
-                    .create(ServiceInterface::class.java)
-                    .bulkLoadBoxes(
-                        "Bearer " + AtomOpsApp.getPreferences(Constants.JWTTOKEN, ""),
-                        currentManifest,
-                        mod
-                    )
+                  val resp = ApiClient.getRetrofitclient()
+                      .create(ServiceInterface::class.java)
+                      .bulkLoadBoxes(
+                          "Bearer " + AtomOpsApp.getPreferences(Constants.JWTTOKEN, ""),
+                          currentManifest,
+                          mod
+                      )
 
-                DismissDialog()
+                  DismissDialog()
 
-                if (resp.isSuccessful) {
-                    val body = resp.body()
-                    if (body?.status == "SUCCESS") {
-                        barcodedao.updateLoadstatus(currentManifest)
-                        Utils.showDialog(
-                            this@LoadingAct, "SUCCESS", bodyMessage(body.message),
-                            R.drawable.green_check, {
-                                if (Utils.haveInternet(this@LoadingAct)) LaodingImage()
-                            }
-                        )
-                    } else {
-                        showError(bodyMessage(body?.message))
-                    }
-                } else {
-                    showError(resp.errorMessage())
-                }
-            } catch (e: Exception) {
-                DismissDialog()
-                Utils.gettrycatcherror(this@LoadingAct, e)
-            }
-        }
-    }*/
+                  if (resp.isSuccessful) {
+                      val body = resp.body()
+                      if (body?.status == "SUCCESS") {
+                          barcodedao.updateLoadstatus(currentManifest)
+                          Utils.showDialog(
+                              this@LoadingAct, "SUCCESS", bodyMessage(body.message),
+                              R.drawable.green_check, {
+                                  if (Utils.haveInternet(this@LoadingAct)) LaodingImage()
+                              }
+                          )
+                      } else {
+                          showError(bodyMessage(body?.message))
+                      }
+                  } else {
+                      showError(resp.errorMessage())
+                  }
+              } catch (e: Exception) {
+                  DismissDialog()
+                  Utils.gettrycatcherror(this@LoadingAct, e)
+              }
+          }
+      }*/
 
     private fun saveData() {
         ShowDailog()
@@ -742,7 +746,8 @@ class LoadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
 
                 val shortbox = mutableListOf<ShortBoxe>()
                 for (i in barcodedao.getByManifestshort(manifest = currentManifest)) {
-                    shortbox.add(ShortBoxe(boxCode = i.box, docketNo = i.docketno, remarks = i.shortreason))
+                    shortbox.add(ShortBoxe(boxCode = i.box, docketNo = i.docketno, remarks = i.shortreason,
+                        reasonCode = if (i.shortreason == "LEFT_BEHIND") "LEFT_BEHIND" else "NOT_FOUND"))
                 }
 
                 val item = mutableListOf<com.example.atomops.models.loadtrip.Item>()
@@ -750,7 +755,7 @@ class LoadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                     item.add(
                         com.example.atomops.models.loadtrip.Item(
                             boxCode = i.box,
-                            damagePhotoUrl = i.damageurl,
+                            damagePhotoDocumentId = i.damageurl,
                             damageRemarks = i.damagereason,
                             docketNo = i.docketno,
                             scanEventId = i.eventid
@@ -1097,7 +1102,7 @@ class LoadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
             .create()
 
         btnCancel.setOnClickListener { dialog.dismiss()
-        finish()
+            finish()
         }
 
         btnConfirm.setOnClickListener {
@@ -1280,7 +1285,7 @@ class LoadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                                 progress.canClose == true -> LoadingClose()
 
                                 // Boxes still to scan or mark short
-                               // progress.boxesPending > 0 -> saveData()
+                                // progress.boxesPending > 0 -> saveData()
                                 progress.boxesPending > 0 -> Generateevenidbulk()
 
                                 // All boxes done, 100% photo still needed

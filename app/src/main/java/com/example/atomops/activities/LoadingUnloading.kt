@@ -215,7 +215,7 @@ class LoadingUnloading : AppCompatActivity() {
             onItemClick = { trip ->
 
                   if( trip.workHere.scanMode.equals("SAFETY_KIT")){
-                startActivity(Intent(this, SafetyKit::class.java).putExtra("tripid", trip.tripNo))
+                startActivity(Intent(this, VehicleSafety::class.java).putExtra("tripid", trip.tripNo))
                 }
                   else if( trip.workHere.scanMode.equals("MARK_READY")){
                       showReadyForDispatchDialog(trip.tripNo)
@@ -851,7 +851,9 @@ class LoadingUnloading : AppCompatActivity() {
                     Utils.showDialog(
                         this@LoadingUnloading, "Success",
                         bodyMessage(resp.body()?.message) + "\nReady for Dispatch?",
-                        R.drawable.green_check
+                        R.drawable.green_check,{
+                            onResume()
+                        }
                     )
                     deleteData(tripid)
 

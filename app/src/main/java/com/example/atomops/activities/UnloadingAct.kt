@@ -49,6 +49,7 @@ import com.example.atomops.models.findbox.FIndBoxMod
 import com.example.atomops.models.loadphoto.LoadImageMod
 import com.example.atomops.models.loadtrip.LoadTripMod
 import com.example.atomops.models.loadtrip.ShortBoxe
+import com.example.atomops.models.safetykit.SafetyKit
 import com.example.atomops.models.seal.SealMod
 import com.example.atomops.networking.ApiClient
 import com.example.atomops.networking.ServiceInterface
@@ -120,7 +121,7 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
         textToSpeech = TextToSpeech(this, this)
         tripDetailsDao = (application as AtomOpsApp).database.tripDetailDao()
         barcodedao = (application as AtomOpsApp).database.getBarcodeDao()
-        setupManifestTabs()
+        setupManifestTabs()             // getPhoto_100Status() runs in onManifestSelected()
 
         binding.rvDockets.setHasFixedSize(false)
         binding.rvDockets.layoutManager = LinearLayoutManager(this)
@@ -190,7 +191,7 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                 addseal()
             }
             else
-            getManifestProgress()
+                getManifestProgress()
         }
 
 
@@ -268,7 +269,11 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                         for(i in resp.body()?.data?.results.orEmpty()){
                             if(i.outcome.equals("APPLIED")||i.outcome.equals("APPLIED_IDEMPOTENT")){
                                 barcodedao.updateeventid(i.boxCode,i.publicEventId.toString())
-                            }else{
+                            }
+                            else if(i.outcome.equals("OUT_OF_SEQUENCE")){
+                                barcodedao.updateeventid(i.boxCode,i.publicEventId.toString())//excess
+                            }
+                            else{
                                 errors=errors+i.boxCode+" "+i.outcome+" "+i.boxStatus.toString()+"\n"
                             }
                         }
@@ -313,7 +318,7 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun validatebarcode(barcodevalue: String) {
+    private fun validatebarcode_old(barcodevalue: String) {
         if (barcodevalue.length < 6) {
             showInvalid()
             return
@@ -350,6 +355,60 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
               ScanResult.DUPLICATE -> speak("Already scanned")
               ScanResult.NOT_FOUND -> showInvalid()
           }*/
+    }
+    private fun validatebarcode(barcodevalue: String) {
+        if (barcodevalue.length < 6) {
+            showInvalid()
+            return
+        }
+        else{lifecycleScope.launch {
+            val count= barcodedao.updateStatus(barcodevalue, manfiest =currentManifest ,true)
+            if(count>0){
+                boxes.add(barcodevalue)
+                speak("Scan")
+                refreshDocketList(currentManifest)
+            }
+            else{
+                // Not updated: either already in this manifest (duplicate) or not on the manifest at all (EXCESS)
+                val existsHere = barcodedao.getByManifest(currentManifest).any { it.box == barcodevalue }
+                if (existsHere) {
+                    speak("Duplicate Barcode")
+                    Utils.showDialog(this@UnloadingAct,"error","box already scanned",R.drawable.ic_baseline_error_24)
+                    return@launch
+                }
+
+                // EXCESS: box came off the truck but is not on this manifest -> save it, then mark it scanned
+                barcodedao.insert(
+                    BarcodeTable(
+                        docketno = barcodevalue.substringBeforeLast("-"),   // R260000009041-B1 -> R260000009041
+                        box = barcodevalue,
+                        timeScan = "",
+                        status = "EXCESS",
+                        voided = false,
+                        manifest = currentManifest,
+                        damage = "",
+                        isshort = "",
+                        damageurl = "",
+                        tripId = tripId,
+                        isScan = false,
+                        eventid = "",
+                        clientRef = Utils.GenrateUUID(),
+                        boxloaded = false
+                    )
+                )
+                val updated = barcodedao.updateStatus(barcodevalue, manfiest = currentManifest, true)
+                if (updated > 0) {
+                    boxes.add(barcodevalue)
+                    speak("Excess")
+                    Toast.makeText(this@UnloadingAct, "$barcodevalue added as EXCESS", Toast.LENGTH_SHORT).show()
+                    refreshDocketList(currentManifest)
+                } else {
+                    speak("Invalid Barcode")
+                    Utils.showDialog(this@UnloadingAct,"error","Invalid Barcode for manifest ${currentManifest}",R.drawable.ic_baseline_error_24)
+                }
+            }
+        }
+        }
     }
 
     private fun showInvalid() {
@@ -541,6 +600,7 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
             val intent = Intent(this@UnloadingAct, BoxDetailsAct::class.java)
             intent.putExtra("docketno", it.docketNo)
             intent.putExtra("tripId", tripId)
+            intent.putExtra("isLoading", "N")
             startActivity(intent)
         })
         binding.rvDockets.adapter = scanapdater
@@ -559,6 +619,7 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun onManifestSelected(manifest: String, position: Int) {
         currentManifest=manifest
+        getPhoto_100Status()          // vehicle photo check for THIS manifest
         manifestJob?.cancel()
         manifestJob = lifecycleScope.launch {
             docketlisttable = tripDetailsDao.getByManifest(manifest).distinctBy { it.docketNo }
@@ -586,7 +647,7 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                                     for(j in i.boxes){
                                         if (j.boxCode in existing) continue
                                         //  if (j.voided || !j.status.equals("IN_TRANSIT")  ) continue
-                                        if (!j.voided &&  j.scanAction.equals("SCAN")  ) {
+                                        if (!j.voided &&  (j.status.equals("IN_TRANSIT"))&& j.scanAction.equals("SCAN")) {
                                             barcodedao.insert(
                                                 BarcodeTable(
                                                     docketno= i.docketNo,
@@ -607,7 +668,7 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                                             )
                                             existing.add(j.boxCode)
                                         }
-                                        else if (!j.voided &&  j.scanAction.equals("ALREADY_SCANNED")  ) {
+                                        else if (!j.voided &&  (j.status.equals("IN_TRANSIT"))&&  j.scanAction.equals("ALREADY_SCANNED")  ) {
                                             barcodedao.insert(
                                                 BarcodeTable(
                                                     docketno= i.docketNo,
@@ -679,58 +740,62 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
             for(i in myshorbox){
                 shortbox.add(ShortBoxe(  boxCode=i.box,
                     docketNo= i.docketno,
-                    remarks= i.isshort))
+                    remarks= i.shortreason,
+                    reasonCode= i.shortreason
+                ))
             }
             val item=mutableListOf<com.example.atomops.models.loadtrip.Item>()
+            val onlyshort=mutableListOf<String>()
             val myitem=  barcodedao.getByManifestwithoutshort(currentManifest)
             for(i in myitem){
                 item.add(com.example.atomops.models.loadtrip.Item(
                     boxCode=i.box,
-                    damagePhotoUrl=i.damageurl,
+                    damagePhotoDocumentId =i.damageurl,
                     damageRemarks= i.damage,
                     docketNo=i.docketno,
                     scanEventId=i.eventid
 
                 ))
+                onlyshort.add(i.box)
             }
-            val mod= LoadTripMod(actor = AtomOpsApp.getPreferences(Constants.EMP_ID,""), branch = AtomOpsApp.getPreferences(Constants.BCODE,""),companyCode= AtomOpsApp.getPreferences(Constants.COMP_CODE,"").toInt(), items =item, shortBoxes = shortbox)
+            val mod= LoadTripMod(actor = AtomOpsApp.getPreferences(Constants.EMP_ID,""), branch = AtomOpsApp.getPreferences(Constants.BCODE,""),companyCode= AtomOpsApp.getPreferences(Constants.COMP_CODE,"").toInt(), items =item, shortBoxes = shortbox, confirmedShortBoxes = onlyshort)
             try {
                 val resp=ApiClient.getRetrofitclient().create(ServiceInterface::class.java).bulkUnLoadBoxes("Bearer "+AtomOpsApp.getPreferences(Constants.JWTTOKEN,""),currentManifest,mod)
-               /* if (resp.isSuccessful) {
-                    if(resp.body()?.status == "SUCCESS"){
+                /* if (resp.isSuccessful) {
+                     if(resp.body()?.status == "SUCCESS"){
 
-                        var errors = ""
-                        var errorreject = ""
-                        for (r in resp.body()?.data?.results.orEmpty()) {
-                            if ( r.outcome == "UNLOADED"|| r.outcome == "ALREADY_UNLOADED") {
-                                barcodedao.updateeventid(r.boxCode, r.publicEventId.toString())
-                            } else if( r.outcome == "REJECTED") {
-                                errorreject += r.boxCode + " " + r.outcome + " " + r.boxStatus.toString() + "\n"
-                            } else if( r.outcome == "ERROR") {
-                                errors += r.boxCode + " " + r.outcome + " " + r.boxStatus.toString() + "\n"
-                            }
-                        }
+                         var errors = ""
+                         var errorreject = ""
+                         for (r in resp.body()?.data?.results.orEmpty()) {
+                             if ( r.outcome == "UNLOADED"|| r.outcome == "ALREADY_UNLOADED") {
+                                 barcodedao.updateeventid(r.boxCode, r.publicEventId.toString())
+                             } else if( r.outcome == "REJECTED") {
+                                 errorreject += r.boxCode + " " + r.outcome + " " + r.boxStatus.toString() + "\n"
+                             } else if( r.outcome == "ERROR") {
+                                 errors += r.boxCode + " " + r.outcome + " " + r.boxStatus.toString() + "\n"
+                             }
+                         }
 
-                        if (errors.isNotEmpty()) {
-                            showError(errors)
-                        }
-                        if (errorreject.isNotEmpty()) {
-                            showError(errorreject)
-                        }
-                        else {
-                            barcodedao.updateLoadstatus(currentManifest)
-                            //LoadingClose()
+                         if (errors.isNotEmpty()) {
+                             showError(errors)
+                         }
+                         if (errorreject.isNotEmpty()) {
+                             showError(errorreject)
+                         }
+                         else {
+                             barcodedao.updateLoadstatus(currentManifest)
+                             //LoadingClose()
 
-                            Utils.showDialog(this@UnloadingAct,"SUCCESS",resp.body()?.message.toString()+"\nPlease Add Image of Unloading",R.drawable.green_check,{
-                                LaodingImage()
-                            })
-                        }
+                             Utils.showDialog(this@UnloadingAct,"SUCCESS",resp.body()?.message.toString()+"\nPlease Add Image of Unloading",R.drawable.green_check,{
+                                 LaodingImage()
+                             })
+                         }
 
 
-                    }
-                    else   Utils.showDialog(this@UnloadingAct,"Fail",resp.body()?.message.toString(),R.drawable.ic_baseline_error_24)
+                     }
+                     else   Utils.showDialog(this@UnloadingAct,"Fail",resp.body()?.message.toString(),R.drawable.ic_baseline_error_24)
 
-                }*/
+                 }*/
                 if (resp.isSuccessful){
                     val body = resp.body()
                     if(body?.status == "SUCCESS"){
@@ -740,8 +805,9 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
 
                         if (failed.isEmpty()) {
                             barcodedao.updateLoadstatus(currentManifest)
-                            Utils.showDialog(this@UnloadingAct,"SUCCESS",bodyMessage(body.message)+"\nPlease Add Image of Unloading",R.drawable.green_check,{
-                                LaodingImage()
+
+                            Utils.showDialog(this@UnloadingAct,"Success","Do you want to close UnLoading?",R.drawable.green_check,{
+                                UnLoadingClose()
                             })
                         } else {
                             // REJECTED: show reason, ERROR: server problem, press Save again
@@ -754,8 +820,6 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                     }
                     else Utils.showDialog(this@UnloadingAct,"Fail",resp.body()?.message.toString(),R.drawable.ic_baseline_error_24)
                 }
-
-
                 else {
                     try{
                         Utils.showDialog(this@UnloadingAct, "error", resp.errorMessage(), R.drawable.ic_baseline_error_24)
@@ -859,8 +923,8 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                         )
                         if (response.isSuccessful) {
                             DismissDialog()
-                            Utils.showDialog(this@UnloadingAct,"Alert","Do you want to close UnLoading?",R.drawable.green_check,{
-                                UnLoadingClose()
+                            Utils.showDialog(this@UnloadingAct,"Success","Image Saved Successfully",R.drawable.green_check,{
+                                //    UnLoadingClose()
                             })
                         }
                         else{
@@ -961,7 +1025,7 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                                 resp.body()?.message.toString()+"\n Do you want to Complete Trip" ?: "Manifiest closed"+"\nPlease Complete Unloading ",
                                 R.drawable.green_check,{
                                     if(Utils.haveInternet(this@UnloadingAct)){
-                                             CompleteTrip()
+                                        CompleteTrip()
                                     }
 
                                     //closeUnloading()
@@ -1019,7 +1083,8 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                         response.body()?.message.toString() ?:    "Unload completed",
                         R.drawable.green_check,{
                             finish()
-                            startActivity(Intent(this@UnloadingAct, LoadingUnloading::class.java) .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                            //startActivity(Intent(this@UnloadingAct, LoadingUnloading::class.java) .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                            startActivity(Intent(this@UnloadingAct, VehicleSafety::class.java).putExtra("tripid",tripId) .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
                         }
                     )
                 }
@@ -1235,7 +1300,7 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                                         CompleteTrip()
                                     }
                                     else {
-                                     //go to next manifiest
+                                        //go to next manifiest
                                     }
 
                                 }
@@ -1254,7 +1319,7 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                             }
                             // Vehicle arrived, unloading not started yet
                             data.status == "ARRIVED" ||  data.status == "UNLOADING" -> when{
-                               //  val needPhoto = p.photo100Required && p.photo100 == null
+                                //  val needPhoto = p.photo100Required && p.photo100 == null
 
                                 progress.boxesPending>0->  Generateevenidbulk() //yaha fas gyap 1>0
 
@@ -1268,7 +1333,7 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
                                     "Cannot close unloading: ${progress.closeBlockers?.joinToString()}",
                                     R.drawable.ic_baseline_error_24
                                 )
-                             //   data.progress.photo100Required!!-> UnLoadingClose()
+                                //   data.progress.photo100Required!!-> UnLoadingClose()
 
 
 
@@ -1322,6 +1387,62 @@ class UnloadingAct : AppCompatActivity(), TextToSpeech.OnInitListener {
             }
         }
     }
+
+    /**
+     * Before unloading: if the 100% unloading photo of the vehicle is not taken yet,
+     * ask for it first. Only checks the photo; nothing else is done here.
+     */
+    private fun getPhoto_100Status() {
+        if (!Utils.haveInternet(this)) return
+        if (currentManifest.isBlank()) return
+        val manifestNo = currentManifest
+
+        ShowDailog()
+        lifecycleScope.launch {
+            try {
+                val resp = ApiClient.getRetrofitclient()
+                    .create(ServiceInterface::class.java)
+                    .getManifestProgress(
+                        "Bearer " + AtomOpsApp.getPreferences(Constants.JWTTOKEN, ""),
+                        tripId,
+                        manifestNo,
+                        AtomOpsApp.getPreferences(Constants.BCODE, "")
+                    )
+
+                DismissDialog()
+                if (manifestNo != currentManifest) return@launch      // user switched tab meanwhile
+
+                if (resp.isSuccessful) {
+                    val body = resp.body()
+                    if (body?.status == "SUCCESS") {
+                        val data = body.data ?: return@launch
+                        val progress = data.progress ?: return@launch
+                        val needPhoto = progress.photo100Required == true && progress.photo100 == null
+
+                        // only while this branch is unloading an open manifest
+                        val unloadingHere = data.stage == "UNLOADING" && progress.closed != true &&
+                                (data.status == "ARRIVED" || data.status == "UNLOADING")
+
+                        if (unloadingHere && needPhoto) {
+                            Utils.showDialog(
+                                this@UnloadingAct,
+                                "Alert",
+                                "Please Add Image of Unloading",
+                                R.drawable.ic_baseline_error_24,
+                                { LaodingImage() }
+                            )
+                        }
+                    }
+                } else {
+                    showError(resp.errorMessage())
+                }
+            } catch (e: Exception) {
+                DismissDialog()
+                Utils.gettrycatcherror(this@UnloadingAct, e)
+            }
+        }
+    }
+
     private fun showError(msg: String) {
         Utils.showDialog(this, "error", msg, R.drawable.ic_baseline_error_24)
     }

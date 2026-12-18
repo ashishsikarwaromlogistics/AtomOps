@@ -127,9 +127,12 @@ class BoxDetailsAct : AppCompatActivity() {
             return
         }
 
-        // Already short -> undo
-        if (box.isshort == BoxStatus.SHORT) {
+        // Already short (SHORT / NOT_FOUND) or left behind -> undo
+        if (box.isshort == BoxStatus.SHORT || box.isshort == BoxStatus.NOT_FOUND) {
             updateStatus(box.box, BoxStatus.NONE, "SHORT")
+            return
+        } else if (box.isshort == BoxStatus.LEFT_BEHIND) {
+            updateStatus(box.box, BoxStatus.NONE, "LEFT_BEHIND")
             return
         }
 
@@ -140,8 +143,29 @@ class BoxDetailsAct : AppCompatActivity() {
             return
         }
 
-        // Unscanned, not short, not damaged -> mark short
-        updateStatus(box.box, BoxStatus.SHORT, "")
+        // Unscanned, not short, not damaged -> ask: SHORT or LEFT_BEHIND
+        showShortOptions(box)
+    }
+
+    /**
+     * Mark Short asks which one.
+     * Loading:   NOT_FOUND or LEFT_BEHIND (saved in isshort + shortreason, sent as reasonCode)
+     * Unloading: SHORT only
+     */
+    private fun showShortOptions(box: BoxItem) {
+        val isLoading = intent.getStringExtra("isLoading") == "Y"
+        // labels and values must have the same size, or values[which] crashes
+        val labels = if (isLoading) arrayOf("Short (box not found)", "Left behind (no space)")
+        else arrayOf("Short (box not found)")
+        val values = if (isLoading) arrayOf(BoxStatus.NOT_FOUND, BoxStatus.LEFT_BEHIND)
+        else arrayOf(BoxStatus.SHORT)
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Mark ${box.box} as")
+            .setItems(labels) { _, which ->
+                updateStatus(box.box, values[which], "SHORT")
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     /** Receives the result when the user taps Confirm in the bottom sheet. */
@@ -169,7 +193,7 @@ class BoxDetailsAct : AppCompatActivity() {
         val index = allBoxes.indexOfFirst { it.box == boxId }
         if (index == -1) return
 
-        val isShortAction = tagname.isEmpty() || tagname == "SHORT"
+        val isShortAction = tagname.isEmpty() || tagname == "SHORT" || tagname == "LEFT_BEHIND"
 
         // 1) Reflect immediately in the in-memory model + UI (main thread)
         allBoxes[index] = if (isShortAction) {
@@ -215,6 +239,10 @@ class BoxDetailsAct : AppCompatActivity() {
         }
     }
 
+    /** SHORT, NOT_FOUND and LEFT_BEHIND all count as short. */
+    private fun isShortBox(b: BoxItem) =
+        b.isshort == BoxStatus.SHORT || b.isshort == BoxStatus.NOT_FOUND || b.isshort == BoxStatus.LEFT_BEHIND
+
     private fun refresh() {
         updateSummary()
         applyFilter()
@@ -225,7 +253,7 @@ class BoxDetailsAct : AppCompatActivity() {
             Filter.ALL -> allBoxes
             Filter.SCANNED -> allBoxes.filter { it.isScan }
             Filter.UNSCANNED -> allBoxes.filter { !it.isScan }
-            Filter.SHORT -> allBoxes.filter { it.isshort == BoxStatus.SHORT }
+            Filter.SHORT -> allBoxes.filter { isShortBox(it) }
         }
         adapter.submitList(filtered.toList())
     }
@@ -239,7 +267,7 @@ class BoxDetailsAct : AppCompatActivity() {
         binding.progressLoading.max = if (total == 0) 1 else total
         binding.progressLoading.progress = scanned
 
-        binding.tvShortCount.text = allBoxes.count { it.isshort == BoxStatus.SHORT }.toString()
+        binding.tvShortCount.text = allBoxes.count { isShortBox(it) }.toString()
         binding.tvExcessCount.text = allBoxes.count { it.status == BoxStatus.EXCESS }.toString()
         binding.tvDamageCount.text = allBoxes.count { it.damage == BoxStatus.DAMAGE }.toString()
     }

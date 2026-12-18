@@ -536,7 +536,8 @@ class VehicleSafety : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun speak(text: String) {
         try {
-            textToSpeech.speak(text.lowercase(Locale.US), TextToSpeech.QUEUE_FLUSH, null, null)
+            textToSpeech.speak(text.lowercase(Locale.US),
+                TextToSpeech.QUEUE_FLUSH, null, null)
         } catch (e: Exception) { }
     }
 
